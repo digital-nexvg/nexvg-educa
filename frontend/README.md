@@ -114,6 +114,10 @@ npm run build
 npm run preview
 ```
 
+Na Vercel, configure `frontend` como diretório raiz do projeto. O arquivo
+`vercel.json` encaminha as rotas do React para `index.html`, permitindo abrir
+links diretamente e atualizar a página.
+
 ### Linting
 ```bash
 npm run lint
