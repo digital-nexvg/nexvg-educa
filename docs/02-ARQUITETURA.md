@@ -325,6 +325,12 @@ O frontend poderá ocultar funcionalidades não autorizadas para melhorar a expe
 
 A autorização definitiva deverá sempre acontecer no backend.
 
+Na etapa inicial do administrador escolar, a sessão registra o vínculo escolar
+e o backend revalida usuário, vínculo, papel e escola em cada consulta da
+sessão. A troca da senha provisória é exigida antes da liberação do painel.
+O RLS permanece uma camada adicional pendente; a autorização no backend não
+substitui sua implementação nem os testes de isolamento exigidos.
+
 6.3. Componentes reutilizáveis
 
 Criar componentes compartilhados para:

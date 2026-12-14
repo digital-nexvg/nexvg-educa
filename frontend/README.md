@@ -59,9 +59,9 @@ src/
 - **Administração NEXVG** (`/login/adminnex`)
   - Interface para administração da plataforma
 
-O login NEXVG conecta-se ao backend do ambiente inicial; os demais logins
-continuam demonstrações visuais sem autenticação. Não insira dados reais de
-escolas nesta versão.
+Os logins NEXVG e do administrador escolar conectam-se ao backend.
+O primeiro acesso escolar exige troca da senha provisória. Os demais logins
+continuam demonstrações visuais. Não insira dados reais de escolas nesta versão.
 Nos portais de aluno, professor e responsável, o formulário solicita o código da escola
 (identificador de acesso ou slug). O código ainda não é verificado nem vincula usuários;
 a validação do vínculo e das permissões deverá ocorrer no backend.
@@ -136,8 +136,8 @@ npm run lint
 1. ✅ Criar estrutura frontend
 2. ✅ Implementar páginas de login
 3. ✅ Configurar React Router
-4. ⏳ Integração com backend (Fase 04)
-5. ⏳ Autenticação real (Fase 04)
+4. ⏳ Integração com backend (parcial)
+5. ⏳ Autenticação (parcial para administradores)
 
 ### Fase 03 (Backend)
 - [ ] Criar servidor Node.js + Express
@@ -146,15 +146,16 @@ npm run lint
 - [ ] Validar isolamento multi-tenant
 
 ### Fase 04 (Autenticação)
-- [ ] Implementar endpoints de login
-- [ ] Hash de senhas com bcrypt
-- [ ] JWT ou sessões
+- [x] Implementar endpoints de login para administradores
+- [x] Hash de senhas com Argon2id
+- [x] Sessões persistidas
 - [ ] Recuperação de senha
 
 ## Notas de Segurança
 
-⚠️ **Em desenvolvimento**: As páginas de login não possuem integração real com backend ainda. 
-Os endpoints e autenticação serão implementados nas próximas fases.
+⚠️ **Em desenvolvimento**: somente os acessos administrativos estão
+integrados. Não utilizar dados reais de escolas antes da conclusão das
+proteções, testes e preparação operacional.
 
 ## Estrutura de Variáveis de Ambiente
 

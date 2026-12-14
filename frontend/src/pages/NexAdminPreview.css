@@ -252,6 +252,10 @@
 .admin-metric > p { margin: 11px 0 0; color: #919caf; font-size: 12px; }
 
 .admin-schools { margin-top: 24px; }
+.admin-school-list { display: grid; padding: 0 28px; }
+.admin-school-entry { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 20px 0; border-bottom: 1px solid #edf1f7; }
+.admin-school-entry:last-child { border-bottom: 0; }
+.admin-school-entry p { margin: 8px 0; color: #718099; font-size: 13px; }
 .admin-section-heading { display: flex; align-items: center; justify-content: space-between; padding: 25px 28px; border-bottom: 1px solid #edf1f7; }
 .admin-section-heading .admin-eyebrow { margin-bottom: 6px; }
 .admin-section-heading h2, .admin-school-form h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.03em; }
@@ -288,6 +292,7 @@
 }
 
 @media (max-width: 600px) {
+  .admin-school-entry { align-items: flex-start; flex-direction: column; }
   .admin-sidebar { display: none; }
   .admin-main { margin-left: 0; }
   .admin-header { min-height: 66px; padding: 0 20px; }

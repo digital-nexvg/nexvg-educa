@@ -4,20 +4,20 @@ import type { Request, Response } from 'express'
 import { hash, verify, argon2id } from 'argon2'
 import { getDatabase } from './database.ts'
 
-const COOKIE_NAME = '__Host-nexvg_session'
-const SESSION_MS = 8 * 60 * 60 * 1000
-const dummyHash = hash(randomBytes(32).toString('hex'), { type: argon2id })
+export const COOKIE_NAME = '__Host-nexvg_session'
+export const SESSION_MS = 8 * 60 * 60 * 1000
+export const dummyHash = hash(randomBytes(32).toString('hex'), { type: argon2id })
 
-function digest(value: string): string {
+export function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex')
 }
 
-function originAllowed(request: Request): boolean {
+export function originAllowed(request: Request): boolean {
   const allowedOrigin = process.env.APP_ORIGIN
   return Boolean(allowedOrigin && request.get('origin') === allowedOrigin)
 }
 
-function sessionToken(request: Request): string | undefined {
+export function sessionToken(request: Request): string | undefined {
   const cookies = (request.headers.cookie ?? '').split(';')
     .map((cookie) => cookie.trim())
     .filter((cookie) => cookie.startsWith(`${COOKIE_NAME}=`))
@@ -26,28 +26,28 @@ function sessionToken(request: Request): string | undefined {
   return token && /^[a-f0-9]{64}$/.test(token) ? token : undefined
 }
 
-function clearSession(response: Response): void {
+export function clearSession(response: Response): void {
   response.setHeader('Set-Cookie', `${COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`)
 }
 
-type DatabaseProvider = () => ReturnType<typeof getDatabase>
+export type DatabaseProvider = () => ReturnType<typeof getDatabase>
 
-async function authenticated(request: Request, database: DatabaseProvider): Promise<boolean> {
+export async function superAdminSession(request: Request, database: DatabaseProvider) {
   const token = sessionToken(request)
-  if (!token) return false
-  const session = await database().session.findFirst({
+  if (!token) return null
+  return database().session.findFirst({
     where: {
       tokenHash: digest(token),
       revokedAt: null,
       expiresAt: { gt: new Date() },
+      membershipId: null,
       user: { status: 'ACTIVE', globalRoles: { some: { role: 'SUPER_ADMIN' } } },
     },
-    select: { id: true },
+    select: { userId: true },
   })
-  return session !== null
 }
 
-async function consumeLimit(database: DatabaseProvider, key: string, maximum: number): Promise<boolean> {
+export async function consumeLimit(database: DatabaseProvider, key: string, maximum: number): Promise<boolean> {
   const results = await database().$queryRaw<{ count: number }[]>`
     INSERT INTO "login_attempts" ("key", "count", "expires_at")
     VALUES (${key}, 1, NOW() + INTERVAL '15 minutes')
@@ -114,7 +114,7 @@ export function createAuthRouter(database: DatabaseProvider = getDatabase): Rout
 
   router.get('/session', async (request, response) => {
     response.setHeader('Cache-Control', 'no-store')
-    if (!await authenticated(request, database)) {
+    if (!await superAdminSession(request, database)) {
       response.status(401).json({ error: 'Sessão inválida ou expirada.' })
       return
     }

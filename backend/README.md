@@ -47,10 +47,21 @@ os limites continuam aplicáveis a tentativas inválidas e ao tráfego global.
 No Railway de produção, confirme o ambiente e o banco antes de usar
 `npm run admin:provision -- --production`; sem essa confirmação o comando
 continua restrito ao desenvolvimento ou ao ambiente local.
-Os demais perfis ainda não possuem autenticação implementada.
-Não há ainda recuperação nem alteração de senha, nem auditoria completa.
+Os perfis de secretaria, coordenador, professor, aluno e responsável ainda
+não possuem autenticação implementada.
+
+O acesso inicial do administrador escolar utiliza vínculo institucional,
+senha provisória com validade de 48 horas e troca obrigatória no primeiro
+acesso. A NEXVG pode reemitir a senha e revogar as sessões anteriores.
+O login inicial aceita um único vínculo ativo de administrador escolar por
+usuário; a seleção entre várias escolas ainda não foi implementada.
+Execute `ALLOW_DEV_INTEGRATION_TESTS=1 node tests/integration/school-postgres.mjs`
+somente no Railway de desenvolvimento, após build e migração; o teste cria e
+remove registros fictícios e recusa outros ambientes. RLS e revisão completa
+de segurança permanecem pendentes: não utilizar dados reais de escolas.
+Não há ainda recuperação de senha nem auditoria completa.
 O ambiente inicial não está pronto para dados de escolas: faltam revisão de
-segurança, recuperação de senha, backups e teste de restauração.
+segurança, recuperação de senha e uma estratégia periódica de backups.
 
 O `npm audit` identificou três alertas de severidade alta na cadeia de
 desenvolvimento do Prisma (`effect` via `@prisma/config`). A correção oferecida

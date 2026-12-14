@@ -106,6 +106,15 @@ A conta somente deve ser ativada após a conclusão do processo de validação d
 
 O usuário deve criar ou configurar suas credenciais de acesso com segurança.
 
+Para o primeiro administrador escolar criado pela NEXVG, o superadministrador
+informa nome, e-mail, login único e senha provisória, entregue fora do sistema
+por canal seguro. A senha provisória vale 48 horas e deve ser alterada no
+primeiro acesso, antes do acesso aos dados escolares. A NEXVG pode emitir nova
+senha provisória quando necessário; isso encerra as sessões do usuário.
+O primeiro acesso cria um usuário novo, com um vínculo ativo de administrador
+na escola cadastrada. Associação posterior de usuários já existentes e seleção
+entre múltiplas escolas continuam pendentes.
+
 4.4 Suspensão
 
 A escola poderá solicitar ou realizar a suspensão de um acesso, conforme suas permissões.

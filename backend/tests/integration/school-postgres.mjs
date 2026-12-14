@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import { createHash, randomBytes } from 'node:crypto'
+import { createServer } from 'node:http'
+import { argon2id, hash, verify } from 'argon2'
+import { app } from '../../dist/app.js'
+import { getDatabase } from '../../dist/database.js'
+
+if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'development' || process.env.ALLOW_DEV_INTEGRATION_TESTS !== '1') {
+  throw new Error('Teste permitido somente no ambiente de desenvolvimento explicitamente autorizado.')
+}
+
+const origin = 'https://integration.example.test'
+process.env.APP_ORIGIN = origin
+const db = getDatabase()
+const suffix = randomBytes(10).toString('hex')
+const username = `test-admin-${suffix}`
+const password = 'synthetic-temporary-password'
+const permanentPassword = 'synthetic-permanent-password'
+const usernames = [username, `alpha-${suffix}`, `beta-${suffix}`]
+const schoolIds = []
+const userIds = []
+let server
+
+try {
+  const globalAdmin = await db.user.create({
+    data: {
+      username, name: 'Synthetic Global Admin', email: `${username}@example.test`,
+      passwordHash: await hash('synthetic-admin-password', { type: argon2id }),
+      status: 'ACTIVE', globalRoles: { create: { role: 'SUPER_ADMIN' } },
+    },
+  })
+  userIds.push(globalAdmin.id)
+  server = createServer(app)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${server.address().port}/api/v1`
+  const request = (path, method = 'GET', body, cookie, requestOrigin = origin) => fetch(`${base}${path}`, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(method === 'GET' ? {} : { Origin: requestOrigin }),
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  const login = async (path, user, secret) => request(path, 'POST', { username: user, password: secret })
+  const cookie = (response) => response.headers.get('set-cookie').split(';')[0]
+  const adminLogin = await login('/admin/auth/login', username, 'synthetic-admin-password')
+  assert.equal(adminLogin.status, 204)
+  const adminCookie = cookie(adminLogin)
+  const createBody = (key, user) => ({
+    name: `Synthetic ${key}`, slug: `${key}-${suffix}`, email: `${key}-school-${suffix}@example.test`,
+    adminName: `Synthetic ${key} Admin`, adminEmail: `${key}-admin-${suffix}@example.test`,
+    username: user, password,
+  })
+  assert.equal((await request('/admin/schools', 'POST', createBody('alpha', usernames[1]))).status, 401)
+  assert.equal((await request('/admin/schools', 'POST', createBody('alpha', usernames[1]), adminCookie, 'https://other.example.test')).status, 403)
+  for (const [key, user] of [['alpha', usernames[1]], ['beta', usernames[2]]]) {
+    const before = Date.now()
+    const response = await request('/admin/schools', 'POST', createBody(key, user), adminCookie)
+    const after = Date.now()
+    assert.equal(response.status, 201)
+    const created = await response.json()
+    schoolIds.push(created.id)
+    const createdUser = await db.user.findUniqueOrThrow({ where: { username: user } })
+    userIds.push(createdUser.id)
+    assert.equal(createdUser.mustChangePassword, true)
+    assert.ok(createdUser.temporaryPasswordExpiresAt.getTime() >= before + 48 * 60 * 60 * 1000)
+    assert.ok(createdUser.temporaryPasswordExpiresAt.getTime() <= after + 48 * 60 * 60 * 1000)
+    assert.notEqual(createdUser.passwordHash, password)
+    assert.equal(await verify(createdUser.passwordHash, password), true)
+  }
+  assert.equal((await request('/admin/schools', 'POST', createBody('alpha', usernames[1]), adminCookie)).status, 409)
+  const listed = await request('/admin/schools', 'GET', undefined, adminCookie)
+  assert.equal(listed.status, 200)
+  const schools = (await listed.json()).schools.filter((item) => schoolIds.includes(item.id))
+  assert.equal(schools.length, 2)
+  assert.equal(JSON.stringify(schools).includes(password), false)
+  const alphaLogin = await login('/school/auth/login', usernames[1], password)
+  const betaLogin = await login('/school/auth/login', usernames[2], password)
+  assert.equal(alphaLogin.status, 204)
+  assert.equal(betaLogin.status, 204)
+  let alphaCookie = cookie(alphaLogin)
+  let betaCookie = cookie(betaLogin)
+  assert.deepEqual(await (await request('/school/auth/session', 'GET', undefined, alphaCookie)).json(),
+    { authenticated: true, changeRequired: true })
+  assert.equal((await request('/admin/schools', 'GET', undefined, alphaCookie)).status, 401)
+  assert.equal((await request('/admin/auth/session', 'GET', undefined, alphaCookie)).status, 401)
+  assert.equal((await request('/school/auth/change-password', 'POST', { password }, alphaCookie)).status, 400)
+  assert.equal((await request('/school/auth/change-password', 'POST', { password: permanentPassword }, alphaCookie)).status, 204)
+  assert.equal((await request('/school/auth/session', 'GET', undefined, alphaCookie)).status, 401)
+  assert.equal((await login('/school/auth/login', usernames[1], password)).status, 401)
+  const alphaPermanentLogin = await login('/school/auth/login', usernames[1], permanentPassword)
+  assert.equal(alphaPermanentLogin.status, 204)
+  alphaCookie = cookie(alphaPermanentLogin)
+  assert.deepEqual(await (await request('/school/auth/session', 'GET', undefined, alphaCookie)).json(),
+    { authenticated: true, changeRequired: false, school: { name: 'Synthetic alpha' } })
+  const resetPath = `/admin/schools/${schoolIds[0]}/administrators/${userIds[1]}/temporary-password`
+  assert.equal((await request(resetPath, 'POST', { password }, betaCookie)).status, 401)
+  assert.equal((await request(`/admin/schools/${schoolIds[1]}/administrators/${userIds[1]}/temporary-password`, 'POST', { password }, adminCookie)).status, 404)
+  const forgedToken = randomBytes(32).toString('hex')
+  const betaMembership = await db.membership.findFirstOrThrow({ where: { schoolId: schoolIds[1], userId: userIds[2] } })
+  await db.session.create({
+    data: { userId: userIds[1], membershipId: betaMembership.id, tokenHash: createHash('sha256').update(forgedToken).digest('hex'), expiresAt: new Date(Date.now() + 60000) },
+  })
+  assert.equal((await request('/school/auth/session', 'GET', undefined, `__Host-nexvg_session=${forgedToken}`)).status, 401)
+  assert.equal((await request(resetPath, 'POST', { password }, adminCookie)).status, 204)
+  assert.equal((await request('/school/auth/session', 'GET', undefined, alphaCookie)).status, 401)
+  assert.equal((await login('/school/auth/login', usernames[1], permanentPassword)).status, 401)
+  await db.user.update({ where: { id: userIds[1] }, data: { temporaryPasswordExpiresAt: new Date(0) } })
+  assert.equal((await login('/school/auth/login', usernames[1], password)).status, 401)
+  assert.equal((await request(resetPath, 'POST', { password }, adminCookie)).status, 204)
+  const renewedLogin = await login('/school/auth/login', usernames[1], password)
+  assert.equal(renewedLogin.status, 204)
+  const renewedCookie = cookie(renewedLogin)
+  await db.user.update({ where: { id: userIds[1] }, data: { temporaryPasswordExpiresAt: new Date(0) } })
+  assert.equal((await request('/school/auth/session', 'GET', undefined, renewedCookie)).status, 401)
+  assert.equal((await request('/school/auth/change-password', 'POST', { password: permanentPassword }, renewedCookie)).status, 401)
+  await db.school.update({ where: { id: schoolIds[1] }, data: { status: 'SUSPENDED' } })
+  assert.equal((await request('/school/auth/session', 'GET', undefined, betaCookie)).status, 401)
+  assert.equal((await login('/school/auth/login', usernames[2], password)).status, 401)
+  console.log('Integração escolar e isolamento entre duas escolas aprovados.')
+} finally {
+  if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+  const createdUsers = await db.user.findMany({ where: { username: { in: usernames } }, select: { id: true } })
+  const createdSchools = await db.school.findMany({ where: { slug: { in: [`alpha-${suffix}`, `beta-${suffix}`] } }, select: { id: true } })
+  for (const user of createdUsers) if (!userIds.includes(user.id)) userIds.push(user.id)
+  for (const school of createdSchools) if (!schoolIds.includes(school.id)) schoolIds.push(school.id)
+  if (schoolIds.length) {
+    await db.auditLog.deleteMany({ where: { schoolId: { in: schoolIds } } })
+  }
+  if (userIds.length) {
+    await db.session.deleteMany({ where: { userId: { in: userIds } } })
+    await db.userGlobalRole.deleteMany({ where: { userId: { in: userIds } } })
+    await db.membershipRole.deleteMany({ where: { membership: { userId: { in: userIds } } } })
+    await db.membership.deleteMany({ where: { userId: { in: userIds } } })
+    await db.user.deleteMany({ where: { id: { in: userIds } } })
+  }
+  if (schoolIds.length) await db.school.deleteMany({ where: { id: { in: schoolIds } } })
+  const accountKeys = usernames.map((value) => `account:${createHash('sha256').update(value).digest('hex')}`)
+  await db.loginAttempt.deleteMany({ where: { key: { in: accountKeys } } })
+  await db.$disconnect()
+}
