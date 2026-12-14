@@ -293,11 +293,12 @@ Cada matrícula deve estar associada a:
 * Instituição.
 * Ano letivo.
 * Série ou etapa.
-* Turma, quando definida.
 * Data de matrícula.
 * Situação.
 
-O sistema deve impedir matrículas duplicadas e incompatíveis conforme as regras da instituição.
+Deve existir no máximo uma matrícula por aluno, instituição e ano letivo, independentemente da situação. Uma continuidade no mesmo ano utiliza o mesmo registro e preserva o histórico de situações. A turma pode não estar definida inicialmente.
+
+Os vínculos com turmas devem ser registrados separadamente, com datas de ingresso e encerramento. Para uma mesma matrícula, os intervalos desses vínculos não podem se sobrepor.
 
 7.2 Situações de matrícula
 
@@ -321,7 +322,9 @@ A nova matrícula deve ser um novo registro, sem sobrescrever o histórico do an
 
 7.4 Transferência
 
-A transferência deve registrar a mudança de situação da matrícula e preservar o histórico acadêmico.
+Na mudança de turma dentro da mesma instituição e ano letivo, o vínculo anterior deve ser encerrado e um novo vínculo criado, mantendo a mesma matrícula e preservando o histórico acadêmico.
+
+A transferência para outra instituição ou o encerramento do vínculo deve registrar a mudança de situação da matrícula e preservar seu histórico.
 
 Uma transferência não deve apagar notas, frequência ou registros anteriores.
 
@@ -383,6 +386,8 @@ Cada avaliação deverá possuir:
 Cada nota deverá estar vinculada a:
 
 * Aluno.
+* Matrícula.
+* Vínculo da matrícula com a turma correspondente.
 * Avaliação.
 * Turma.
 * Disciplina.
@@ -445,6 +450,8 @@ O professor poderá registrar a frequência dos alunos nas aulas das turmas às 
 O registro deverá considerar:
 
 * Aluno.
+* Matrícula.
+* Vínculo da matrícula com a turma correspondente.
 * Turma.
 * Disciplina, quando aplicável.
 * Data.

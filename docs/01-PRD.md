@@ -531,7 +531,9 @@ O sistema deverá permitir cadastrar alunos e vinculá-los a turmas.
 
 As matrículas deverão possuir situação própria.
 
-O sistema deverá preservar o histórico de vínculos acadêmicos, evitando a perda de informações de anos anteriores.
+Cada aluno deverá ter no máximo uma matrícula por instituição e ano letivo. A troca de turma no mesmo ano deverá preservar a matrícula e registrar separadamente os vínculos de turma, com suas datas.
+
+O sistema deverá preservar o histórico de vínculos acadêmicos e o contexto de notas e frequência, evitando a perda de informações após transferências ou mudanças de ano.
 
 9.4. Avaliações e notas
 
@@ -702,6 +704,7 @@ Estrutura acadêmica
 * GradeLevel
 * Class
 * Subject
+* Enrollment
 * ClassEnrollment
 * TeachingAssignment
 
