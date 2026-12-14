@@ -7,14 +7,6 @@ import { isValidPasswordLength } from './password-policy.ts'
 class ProvisionError extends Error {}
 let database: ReturnType<typeof getDatabase> | undefined
 
-async function ask(question: string): Promise<string> {
-  const prompt = createInterface({ input: stdin, output: stdout })
-  return new Promise((resolve) => prompt.question(question, (value) => {
-    prompt.close()
-    resolve(value)
-  }))
-}
-
 async function askSecret(question: string): Promise<string> {
   stdout.write(question)
   emitKeypressEvents(stdin)
@@ -50,9 +42,18 @@ async function provision(): Promise<void> {
   if (process.env.RAILWAY_ENVIRONMENT_NAME && process.env.RAILWAY_ENVIRONMENT_NAME !== 'development') {
     throw new ProvisionError('Este comando está limitado ao ambiente de desenvolvimento.')
   }
-  const username = (await ask('Usuário: ')).trim().toLowerCase()
-  const name = (await ask('Nome: ')).trim()
-  const email = (await ask('E-mail: ')).trim().toLowerCase()
+  const prompt = createInterface({ input: stdin, output: stdout })
+  const ask = (question: string) => new Promise<string>((resolve) => prompt.question(question, resolve))
+  let username: string
+  let name: string
+  let email: string
+  try {
+    username = (await ask('Usuário: ')).trim().toLowerCase()
+    name = (await ask('Nome: ')).trim()
+    email = (await ask('E-mail: ')).trim().toLowerCase()
+  } finally {
+    prompt.close()
+  }
   if (!/^[a-z0-9._-]{3,64}$/.test(username) || !name || name.length > 200 ||
       email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new ProvisionError('Identificação inválida.')
