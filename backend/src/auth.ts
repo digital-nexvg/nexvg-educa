@@ -86,8 +86,9 @@ export function createAuthRouter(database: DatabaseProvider = getDatabase): Rout
       return
     }
 
+    const accountKey = `account:${digest(username)}`
     const globallyAllowed = await consumeLimit(database, 'global', 120)
-    if (!globallyAllowed || !await consumeLimit(database, `account:${digest(username)}`, 10)) {
+    if (!globallyAllowed || !await consumeLimit(database, accountKey, 10)) {
       response.status(429).json({ error: 'Muitas tentativas. Tente novamente mais tarde.' })
       return
     }
@@ -106,6 +107,7 @@ export function createAuthRouter(database: DatabaseProvider = getDatabase): Rout
     await database().session.create({
       data: { userId: user.id, tokenHash: digest(token), expiresAt: new Date(Date.now() + SESSION_MS) },
     })
+    await database().loginAttempt.deleteMany({ where: { key: accountKey } })
     response.setHeader('Set-Cookie', `${COOKIE_NAME}=${token}; Path=/; Max-Age=28800; HttpOnly; Secure; SameSite=Strict`)
     response.status(204).end()
   })
