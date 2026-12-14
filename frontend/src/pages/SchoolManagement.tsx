@@ -44,6 +44,7 @@ export function SchoolManagement({ showForm, closeForm }: { showForm: boolean; c
   const [notice, setNotice] = useState('')
   const [resetTarget, setResetTarget] = useState<{ schoolId: string; userId: string; name: string } | null>(null)
   const [temporaryPassword, setTemporaryPassword] = useState('')
+  const [resetConfirmation, setResetConfirmation] = useState('')
 
   useEffect(() => {
     let active = true
@@ -59,6 +60,12 @@ export function SchoolManagement({ showForm, closeForm }: { showForm: boolean; c
     const form = event.currentTarget
     const fields = Object.fromEntries(new FormData(form).entries())
     const passwordInput = form.elements.namedItem('password')
+    const confirmationInput = form.elements.namedItem('passwordConfirmation')
+    if (fields.password !== fields.passwordConfirmation) {
+      setError('As senhas provisórias não coincidem.')
+      return
+    }
+    delete fields.passwordConfirmation
     setBusy(true)
     setError('')
     setNotice('')
@@ -82,6 +89,7 @@ export function SchoolManagement({ showForm, closeForm }: { showForm: boolean; c
       setError(failure instanceof Error ? failure.message : 'Não foi possível cadastrar a escola.')
     } finally {
       if (passwordInput instanceof HTMLInputElement) passwordInput.value = ''
+      if (confirmationInput instanceof HTMLInputElement) confirmationInput.value = ''
       setBusy(false)
     }
   }
@@ -89,6 +97,10 @@ export function SchoolManagement({ showForm, closeForm }: { showForm: boolean; c
   async function resetPassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!resetTarget) return
+    if (temporaryPassword !== resetConfirmation) {
+      setError('As senhas provisórias não coincidem.')
+      return
+    }
     setBusy(true)
     setError('')
     setNotice('')
@@ -104,6 +116,7 @@ export function SchoolManagement({ showForm, closeForm }: { showForm: boolean; c
       setError(failure instanceof Error ? failure.message : 'Não foi possível emitir a senha provisória.')
     } finally {
       setTemporaryPassword('')
+      setResetConfirmation('')
       setBusy(false)
     }
   }
@@ -121,8 +134,9 @@ export function SchoolManagement({ showForm, closeForm }: { showForm: boolean; c
             <label>E-mail da escola<input name="email" required type="email" maxLength={254} /></label>
             <label>Nome do administrador<input name="adminName" required maxLength={200} /></label>
             <label>E-mail do administrador<input name="adminEmail" required type="email" maxLength={254} /></label>
-            <label>Login do administrador<input name="username" required minLength={3} maxLength={64} pattern="[A-Za-z0-9._-]+" autoCapitalize="none" spellCheck={false} autoComplete="off" /></label>
+            <label>Login do administrador<input name="username" required minLength={3} maxLength={64} pattern="([A-Za-z0-9._]|-)+" autoCapitalize="none" spellCheck={false} autoComplete="off" /></label>
             <label>Senha provisória<input name="password" required type="password" minLength={8} maxLength={256} autoComplete="new-password" /></label>
+            <label>Confirme a senha provisória<input name="passwordConfirmation" required type="password" minLength={8} maxLength={256} autoComplete="new-password" /></label>
           </div>
           <div className="admin-form-footer">
             <p>Envie a senha à escola por um canal seguro. Ela não será exibida novamente.</p>
@@ -143,7 +157,7 @@ export function SchoolManagement({ showForm, closeForm }: { showForm: boolean; c
                   {school.memberships.map(({ user }) => (
                     <div key={user.id}>
                       <p>Administrador: {user.name} ({user.username})</p>
-                      <button type="button" className="admin-secondary-button" onClick={() => { setTemporaryPassword(''); setResetTarget({ schoolId: school.id, userId: user.id, name: user.name }); setNotice(''); setError('') }}>
+                      <button type="button" className="admin-secondary-button" onClick={() => { setTemporaryPassword(''); setResetConfirmation(''); setResetTarget({ schoolId: school.id, userId: user.id, name: user.name }); setNotice(''); setError('') }}>
                         Emitir nova senha provisória
                       </button>
                     </div>
@@ -156,9 +170,12 @@ export function SchoolManagement({ showForm, closeForm }: { showForm: boolean; c
         <form className="admin-card admin-school-form" onSubmit={resetPassword}>
           <h2>Nova senha provisória</h2>
           <p className="admin-muted">Para {resetTarget.name}. As sessões existentes serão encerradas.</p>
-          <div className="admin-form-grid"><label>Senha provisória<input required type="password" minLength={8} maxLength={256} autoComplete="new-password" value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} /></label></div>
+          <div className="admin-form-grid">
+            <label>Senha provisória<input required type="password" minLength={8} maxLength={256} autoComplete="new-password" value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} /></label>
+            <label>Confirme a senha provisória<input required type="password" minLength={8} maxLength={256} autoComplete="new-password" value={resetConfirmation} onChange={(event) => setResetConfirmation(event.target.value)} /></label>
+          </div>
           <div className="admin-form-footer">
-            <button type="button" className="admin-secondary-button" onClick={() => { setResetTarget(null); setTemporaryPassword('') }} disabled={busy}>Cancelar</button>
+            <button type="button" className="admin-secondary-button" onClick={() => { setResetTarget(null); setTemporaryPassword(''); setResetConfirmation('') }} disabled={busy}>Cancelar</button>
             <button type="submit" className="admin-primary-button" disabled={busy}>{busy ? 'Salvando...' : 'Confirmar nova senha'}</button>
           </div>
         </form>

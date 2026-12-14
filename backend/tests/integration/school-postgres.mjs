@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { argon2id, hash } from 'argon2'
+import { argon2id, hash, verify } from 'argon2'
 import { app } from '../../dist/app.js'
 import { getDatabase } from '../../dist/database.js'
 
@@ -55,18 +55,26 @@ try {
   assert.equal((await request('/admin/schools', 'POST', createBody('alpha', usernames[1]))).status, 401)
   assert.equal((await request('/admin/schools', 'POST', createBody('alpha', usernames[1]), adminCookie, 'https://other.example.test')).status, 403)
   for (const [key, user] of [['alpha', usernames[1]], ['beta', usernames[2]]]) {
+    const before = Date.now()
     const response = await request('/admin/schools', 'POST', createBody(key, user), adminCookie)
+    const after = Date.now()
     assert.equal(response.status, 201)
     const created = await response.json()
     schoolIds.push(created.id)
     const createdUser = await db.user.findUniqueOrThrow({ where: { username: user } })
     userIds.push(createdUser.id)
+    assert.equal(createdUser.mustChangePassword, true)
+    assert.ok(createdUser.temporaryPasswordExpiresAt.getTime() >= before + 48 * 60 * 60 * 1000)
+    assert.ok(createdUser.temporaryPasswordExpiresAt.getTime() <= after + 48 * 60 * 60 * 1000)
+    assert.notEqual(createdUser.passwordHash, password)
+    assert.equal(await verify(createdUser.passwordHash, password), true)
   }
   assert.equal((await request('/admin/schools', 'POST', createBody('alpha', usernames[1]), adminCookie)).status, 409)
   const listed = await request('/admin/schools', 'GET', undefined, adminCookie)
   assert.equal(listed.status, 200)
   const schools = (await listed.json()).schools.filter((item) => schoolIds.includes(item.id))
   assert.equal(schools.length, 2)
+  assert.equal(JSON.stringify(schools).includes(password), false)
   const alphaLogin = await login('/school/auth/login', usernames[1], password)
   const betaLogin = await login('/school/auth/login', usernames[2], password)
   assert.equal(alphaLogin.status, 204)
@@ -101,7 +109,12 @@ try {
   await db.user.update({ where: { id: userIds[1] }, data: { temporaryPasswordExpiresAt: new Date(0) } })
   assert.equal((await login('/school/auth/login', usernames[1], password)).status, 401)
   assert.equal((await request(resetPath, 'POST', { password }, adminCookie)).status, 204)
-  assert.equal((await login('/school/auth/login', usernames[1], password)).status, 204)
+  const renewedLogin = await login('/school/auth/login', usernames[1], password)
+  assert.equal(renewedLogin.status, 204)
+  const renewedCookie = cookie(renewedLogin)
+  await db.user.update({ where: { id: userIds[1] }, data: { temporaryPasswordExpiresAt: new Date(0) } })
+  assert.equal((await request('/school/auth/session', 'GET', undefined, renewedCookie)).status, 401)
+  assert.equal((await request('/school/auth/change-password', 'POST', { password: permanentPassword }, renewedCookie)).status, 401)
   await db.school.update({ where: { id: schoolIds[1] }, data: { status: 'SUSPENDED' } })
   assert.equal((await request('/school/auth/session', 'GET', undefined, betaCookie)).status, 401)
   assert.equal((await login('/school/auth/login', usernames[2], password)).status, 401)
