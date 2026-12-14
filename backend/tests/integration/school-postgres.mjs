@@ -101,7 +101,8 @@ try {
       INSERT INTO "audit_logs" ("id", "actor_id", "school_id", "event")
       VALUES (${randomUUID()}::uuid, ${globalAdmin.id}::uuid, ${schoolIds[1]}::uuid, 'RLS_TEST')
     `
-  }), (error) => error.meta?.code === '42501' && /row.level security/i.test(error.meta?.message ?? ''))
+  }), (error) => error.meta?.driverAdapterError?.cause?.originalCode === '42501' &&
+    /row.level security/i.test(error.meta?.driverAdapterError?.cause?.originalMessage ?? ''))
   const alphaLogin = await login('/school/auth/login', usernames[1], password)
   const betaLogin = await login('/school/auth/login', usernames[2], password)
   assert.equal(alphaLogin.status, 204)
