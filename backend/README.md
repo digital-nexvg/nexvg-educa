@@ -39,7 +39,9 @@ As rotas `POST /api/v1/admin/auth/login`, `GET /api/v1/admin/auth/session` e
 `POST /api/v1/admin/auth/logout` usam sessão de até oito horas, cookie HttpOnly
 e verificação do papel global. O login normaliza o usuário em minúsculas.
 Depois de aplicar a migração e executar o build, `npm run admin:provision`
-cria o primeiro superadministrador em um terminal interativo. O comando pede
+cria o primeiro superadministrador em um terminal interativo usando uma
+conexão administrativa separada com permissão para criar o papel global.
+Não conceda essa permissão à conexão normal da aplicação. O comando pede
 nome, usuário, e-mail e senha de pelo menos oito caracteres sem exibi-la, e recusa criar outro
 superadministrador. Não forneça a senha pela linha de comando ou pelo chat.
 Após um login bem-sucedido, o contador de tentativas da conta é reiniciado;
@@ -64,7 +66,7 @@ da conexão da aplicação. Essa proteção cobre apenas auditoria; os demais da
 escolares e a revisão de segurança ainda precisam de proteção e validação.
 Antes de aplicar esse código em outro ambiente, configure seu papel restrito e
 aplique a migração de RLS usando uma credencial administrativa separada.
-Não há ainda recuperação nem alteração de senha, nem auditoria completa.
+Não há ainda recuperação de senha, alteração voluntária de senha nem auditoria completa.
 Essas rotas e o provisionamento exigem revisão e testes antes de produção.
 
 O `npm audit` identificou três alertas de severidade alta na cadeia de
