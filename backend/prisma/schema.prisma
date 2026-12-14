@@ -6,3 +6,65 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum SchoolStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+model School {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String       @unique
+  status      SchoolStatus @default(PENDING)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  memberships Membership[]
+
+  @@map("schools")
+}
+
+model User {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  username     String?      @unique
+  passwordHash String       @map("password_hash")
+  status       UserStatus   @default(PENDING)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+  memberships  Membership[]
+
+  @@map("users")
+}
+
+model Membership {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  schoolId  String           @map("school_id")
+  status    MembershipStatus @default(PENDING)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+  user      User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  school    School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, schoolId])
+  @@index([schoolId])
+  @@map("memberships")
+}
