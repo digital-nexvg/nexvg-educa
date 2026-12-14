@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
+import { spawnSync } from 'node:child_process'
 import { argon2id, hash, verify } from 'argon2'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { app } from '../../dist/app.js'
-import { getDatabase } from '../../dist/database.js'
+import { checkDatabase, getDatabase } from '../../dist/database.js'
 import { PrismaClient } from '../../dist/generated/prisma/client.js'
 
 if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'development' || process.env.ALLOW_DEV_INTEGRATION_TESTS !== '1') {
@@ -36,6 +37,25 @@ const rlsRole = `test_school_rls_${suffix}`
 let rlsRoleCreated = false
 
 try {
+  if (process.env.TEST_ADMIN_DATABASE_URL) {
+    await checkDatabase()
+    const unsafeCheck = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import { checkDatabase, getDatabase } from './dist/database.js'
+      try {
+        await checkDatabase()
+        process.exitCode = 1
+      } catch (error) {
+        if (error.message !== 'A conexão precisa de um papel restrito e RLS ativo para auditoria.') throw error
+      } finally {
+        await getDatabase().$disconnect()
+      }
+    `], {
+      cwd: process.cwd(),
+      env: { ...process.env, DATABASE_URL: process.env.TEST_ADMIN_DATABASE_URL },
+      encoding: 'utf8',
+    })
+    assert.equal(unsafeCheck.status, 0, `Credencial administrativa não foi rejeitada: ${unsafeCheck.stderr}`)
+  }
   const globalAdmin = await db.user.create({
     data: {
       username, name: 'Synthetic Global Admin', email: `${username}@example.test`,
@@ -195,4 +215,5 @@ try {
   const accountKeys = usernames.map((value) => `account:${createHash('sha256').update(value).digest('hex')}`)
   await db.loginAttempt.deleteMany({ where: { key: { in: accountKeys } } })
   await db.$disconnect()
+  if (process.env.TEST_ADMIN_DATABASE_URL) await getDatabase().$disconnect()
 }

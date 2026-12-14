@@ -4,8 +4,7 @@ Fundação inicial em Node.js, Express, TypeScript e Prisma. Requer Node.js 24.
 O schema Prisma contém modelos iniciais de identidade, vínculo, sessão e papel
 global. A migração inicial foi gerada para um banco vazio. O backend usa
 `DATABASE_URL` para conectar ao PostgreSQL na inicialização. O acesso do
-administrador global está em desenvolvimento; cadastro de escolas ainda não
-foi implementado.
+administrador global e o cadastro inicial de escolas estão implementados.
 Os modelos não implementam isolamento de dados por si só e não devem ser usados
 com dados reais antes da implementação e validação dessas proteções.
 
@@ -16,8 +15,9 @@ npm run dev
 ```
 
 `GET http://localhost:3001/api/v1/health` verifica apenas se a API responde;
-`GET http://localhost:3001/api/v1/ready` consulta o PostgreSQL e retorna 503
-se ele estiver indisponível. A porta pode ser definida pela variável `PORT`.
+`GET http://localhost:3001/api/v1/ready` verifica o PostgreSQL e retorna 503
+se ele estiver indisponível ou não atender aos requisitos de RLS descritos
+abaixo. A porta pode ser definida pela variável `PORT`.
 
 ```powershell
 npm test
@@ -57,10 +57,13 @@ somente no Railway de desenvolvimento, após build e migração; o teste cria e
 remove registros fictícios e recusa outros ambientes. RLS e revisão completa
 de segurança permanecem pendentes: não utilizar dados reais de escolas.
 Há uma migração de RLS para `audit_logs`, com contexto local por transação e
-teste com papel restrito. Ela não protege o sistema enquanto a conexão normal
-usar superusuário ou outro papel capaz de contornar RLS. A configuração e
-validação do papel da aplicação, a proteção dos demais dados escolares e a
-revisão de segurança ainda são necessárias.
+teste com papel restrito. A inicialização e a prontidão exigem RLS ativado e
+forçado nessa tabela e rejeitam credenciais privilegiadas ou ligadas ao papel
+proprietário. A conexão administrativa para migrações deve permanecer separada
+da conexão da aplicação. Essa proteção cobre apenas auditoria; os demais dados
+escolares e a revisão de segurança ainda precisam de proteção e validação.
+Antes de aplicar esse código em outro ambiente, configure seu papel restrito e
+aplique a migração de RLS usando uma credencial administrativa separada.
 Não há ainda recuperação nem alteração de senha, nem auditoria completa.
 Essas rotas e o provisionamento exigem revisão e testes antes de produção.
 
