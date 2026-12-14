@@ -71,6 +71,8 @@ export function NexAdminPreview({ authenticated = false, onLogout }: { authentic
                 <label>Nome da escola<input type="text" placeholder="Nome da instituição" autoComplete="off" /></label>
                 <label>Código da escola<input type="text" placeholder="Ex.: colegio-alfa" autoCapitalize="none" spellCheck={false} autoComplete="off" /></label>
                 <label>E-mail de contato<input type="email" placeholder="contato@escola.com" autoComplete="off" /></label>
+                <label>Login do administrador escolar<input type="text" placeholder="Login de acesso" autoCapitalize="none" spellCheck={false} autoComplete="off" /></label>
+                <label>Senha provisória<input type="password" placeholder="Não use uma senha real" autoComplete="new-password" /></label>
               </div>
               <div className="admin-form-footer">
                 <p>O cadastro estará disponível após a integração com o backend.</p>
