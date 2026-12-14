@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { PortalPreview } from './PortalPreview'
 import './NexAdminPreview.css'
 
 type Status =
@@ -7,7 +8,6 @@ type Status =
   | { kind: 'unauthorized' }
   | { kind: 'error' }
   | { kind: 'change' }
-  | { kind: 'changed' }
   | { kind: 'allowed'; schoolName: string }
 
 export function ProtectedSchoolAdmin() {
@@ -16,6 +16,7 @@ export function ProtectedSchoolAdmin() {
   const [confirmation, setConfirmation] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sessionVersion, setSessionVersion] = useState(0)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -34,7 +35,7 @@ export function ProtectedSchoolAdmin() {
       })
       .catch(() => { if (!controller.signal.aborted) setStatus({ kind: 'error' }) })
     return () => controller.abort()
-  }, [])
+  }, [sessionVersion])
 
   async function changePassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -52,7 +53,8 @@ export function ProtectedSchoolAdmin() {
       if (response.status === 401) return setStatus({ kind: 'unauthorized' })
       if (response.status === 400) throw new Error('Use uma senha válida e diferente da provisória.')
       if (!response.ok) throw new Error('Não foi possível alterar a senha. Tente novamente.')
-      setStatus({ kind: 'changed' })
+      setStatus({ kind: 'loading' })
+      setSessionVersion((version) => version + 1)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível alterar a senha.')
     } finally {
@@ -79,10 +81,11 @@ export function ProtectedSchoolAdmin() {
   if (status.kind === 'unauthorized') return <Navigate to="/login/admin" replace />
   if (status.kind === 'loading') return <main role="status">Verificando acesso...</main>
   if (status.kind === 'error') return <main role="alert">Não foi possível verificar a sessão. Tente novamente.</main>
-  if (status.kind === 'changed') return <main className="admin-content"><h1>Senha alterada</h1><p>Entre novamente com sua nova senha.</p><button className="admin-primary-button" type="button" onClick={() => navigate('/login/admin', { replace: true })}>Ir para login</button></main>
+  if (status.kind === 'allowed') {
+    return <PortalPreview profile="admin" schoolName={status.schoolName} onLogout={logout} busy={busy} error={error} />
+  }
   return (
     <main className="admin-content">
-      {status.kind === 'change' ? (
         <form className="admin-card admin-school-form" onSubmit={changePassword}>
           <h1>Crie sua senha</h1>
           <p>Para concluir o primeiro acesso, escolha uma senha diferente da provisória.</p>
@@ -92,14 +95,6 @@ export function ProtectedSchoolAdmin() {
           </div>
           <button type="submit" className="admin-primary-button" disabled={busy}>{busy ? 'Salvando...' : 'Salvar nova senha'}</button>
         </form>
-      ) : (
-        <section className="admin-card admin-school-form">
-          <h1>Administração escolar</h1>
-          <p>Instituição: {status.schoolName}</p>
-          <p>Os demais recursos escolares ainda estão em desenvolvimento.</p>
-          <button type="button" className="admin-secondary-button" onClick={logout} disabled={busy}>Sair</button>
-        </section>
-      )}
       {error && <p role="alert">{error}</p>}
     </main>
   )

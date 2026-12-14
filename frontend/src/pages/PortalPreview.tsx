@@ -82,8 +82,13 @@ const portals: Record<Profile, PortalConfig> = {
   },
 }
 
-export function PortalPreview({ profile }: { profile: Profile }) {
+type PortalProps =
+  | { profile: Profile; schoolName?: never; onLogout?: never; busy?: never; error?: never }
+  | { profile: 'admin'; schoolName: string; onLogout: () => void; busy: boolean; error: string }
+
+export function PortalPreview({ profile, schoolName, onLogout, busy, error }: PortalProps) {
   const config = portals[profile]
+  const authenticated = schoolName !== undefined
   const [activeSection, setActiveSection] = useState('visao-geral')
   const selected = config.sections.find((section) => section.id === activeSection)
 
@@ -107,7 +112,7 @@ export function PortalPreview({ profile }: { profile: Profile }) {
         </nav>
         <div className="admin-sidebar-footer">
           <span className="admin-avatar" aria-hidden="true">N</span>
-          <div><strong>{config.label}</strong><small>Pré-visualização</small></div>
+          <div><strong>{config.label}</strong><small>{authenticated ? schoolName : 'Pré-visualização'}</small></div>
         </div>
       </aside>
 
@@ -115,14 +120,19 @@ export function PortalPreview({ profile }: { profile: Profile }) {
         <header className="admin-header">
           <div className="admin-mobile-brand">NEXVG <span>Educa</span></div>
           <span className="admin-header-label">{config.label}</span>
-          <PreviewSwitcher current={profile} />
+          {authenticated
+            ? <button type="button" className="admin-secondary-button" onClick={onLogout} disabled={busy}>Sair</button>
+            : <PreviewSwitcher current={profile} />}
         </header>
 
         <div className="admin-content">
           <div className="admin-notice" role="status">
             <span aria-hidden="true">ⓘ</span>
-            <p><strong>Pré-visualização pública.</strong> Sem autenticação, dados reais ou operações disponíveis.</p>
+            {authenticated
+              ? <p><strong>Ambiente de testes.</strong> As seções e os indicadores ainda não estão integrados.</p>
+              : <p><strong>Pré-visualização pública.</strong> Sem autenticação, dados reais ou operações disponíveis.</p>}
           </div>
+          {error && <p role="alert">{error}</p>}
 
           <label className="portal-mobile-nav">
             <span>Seção do painel</span>
@@ -144,6 +154,7 @@ export function PortalPreview({ profile }: { profile: Profile }) {
               <p className="admin-eyebrow">{config.label.toUpperCase()}</p>
               <h1>{selected ? selected.title : config.greeting}<span>.</span></h1>
               <p>{selected ? selected.description : config.description}</p>
+              {authenticated && <p>Instituição: {schoolName}</p>}
             </div>
             {selected?.action && <button type="button" className="admin-primary-button" disabled>{selected.action}</button>}
           </section>
@@ -176,7 +187,7 @@ export function PortalPreview({ profile }: { profile: Profile }) {
             </>
           ) : (
             <section className="admin-card portal-table-card" aria-label={selected.title}>
-              <div className="admin-section-heading"><div><p className="admin-eyebrow">VISUALIZAÇÃO DA SEÇÃO</p><h2>{selected.title}</h2></div><span className="admin-section-caption">Pré-visualização</span></div>
+              <div className="admin-section-heading"><div><p className="admin-eyebrow">VISUALIZAÇÃO DA SEÇÃO</p><h2>{selected.title}</h2></div><span className="admin-section-caption">{authenticated ? 'Em desenvolvimento' : 'Pré-visualização'}</span></div>
               <div className="portal-table-scroll">
                 <table className="portal-table">
                   <thead><tr>{selected.columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
@@ -185,7 +196,7 @@ export function PortalPreview({ profile }: { profile: Profile }) {
               </div>
             </section>
           )}
-          <footer className="admin-footer">© NEXVG Educação <span>•</span> Pré-visualização</footer>
+          <footer className="admin-footer">© NEXVG Educação <span>•</span> {authenticated ? 'Administração escolar' : 'Pré-visualização'}</footer>
         </div>
       </main>
     </div>

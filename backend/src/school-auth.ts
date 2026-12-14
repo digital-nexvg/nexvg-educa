@@ -25,7 +25,7 @@ async function schoolSession(request: Request, database: DatabaseProvider) {
     select: {
       id: true, userId: true,
       user: { select: { mustChangePassword: true, temporaryPasswordExpiresAt: true, passwordHash: true } },
-      membership: { select: { userId: true, schoolId: true, school: { select: { name: true } } } },
+      membership: { select: { id: true, userId: true, schoolId: true, school: { select: { name: true } } } },
     },
   })
   if (!session?.membership || session.membership.userId !== session.userId) return null
@@ -149,6 +149,7 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
     const passwordHash = await hash(body.password, { type: argon2id })
     const token = sessionToken(request)
     if (!token) throw new Error('Sessão não encontrada.')
+    const newToken = randomBytes(32).toString('hex')
     const changed = await database().$transaction(async (transaction) => {
       await transaction.$queryRaw`SELECT id FROM "users" WHERE id = ${session.userId}::uuid FOR UPDATE`
       const current = await transaction.session.findFirst({
@@ -171,6 +172,12 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
         data: { passwordHash, mustChangePassword: false, temporaryPasswordExpiresAt: null },
       })
       await transaction.session.updateMany({ where: { userId: session.userId, revokedAt: null }, data: { revokedAt: new Date() } })
+      await transaction.session.create({
+        data: {
+          userId: session.userId, membershipId: session.membership.id,
+          tokenHash: digest(newToken), expiresAt: new Date(Date.now() + SESSION_MS),
+        },
+      })
       await transaction.auditLog.create({
         data: { actorId: session.userId, targetUserId: session.userId, schoolId: session.membership.schoolId, event: 'SCHOOL_ADMIN_PASSWORD_CHANGED' },
       })
@@ -180,7 +187,7 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
       response.status(401).json({ error: 'Sessão inválida ou expirada.' })
       return
     }
-    clearSession(response)
+    response.setHeader('Set-Cookie', `${COOKIE_NAME}=${newToken}; Path=/; Max-Age=28800; HttpOnly; Secure; SameSite=Strict`)
     response.status(204).end()
   })
 

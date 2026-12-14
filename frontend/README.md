@@ -60,8 +60,11 @@ src/
   - Interface para administração da plataforma
 
 Os logins NEXVG e do administrador escolar conectam-se ao backend.
-O primeiro acesso escolar exige troca da senha provisória. Os demais logins
-continuam demonstrações visuais. Não insira dados reais de escolas nesta versão.
+O primeiro acesso escolar exige troca da senha provisória e abre o painel
+protegido após renovar a sessão. O painel identifica a escola validada pelo
+backend; suas seções e indicadores permanecem sem integração ou operações
+disponíveis. Os demais logins continuam demonstrações visuais sem autenticação.
+Não insira dados reais de escolas nesta versão.
 Nos portais de aluno, professor e responsável, o formulário solicita o código da escola
 (identificador de acesso ou slug). O código ainda não é verificado nem vincula usuários;
 a validação do vínculo e das permissões deverá ocorrer no backend.
