@@ -1,0 +1,209 @@
+.preview-switcher {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #64748e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.preview-switcher select, .portal-mobile-nav select, .portal-student-select select {
+  min-height: 38px;
+  max-width: 220px;
+  padding: 0 30px 0 11px;
+  border: 1px solid #dce5f4;
+  border-radius: 9px;
+  background-color: #fff;
+  color: #304568;
+  font-size: 12px;
+}
+
+.admin-preview select:focus-visible {
+  outline: 3px solid #84a9f4;
+  outline-offset: 3px;
+}
+
+.portal-preview .admin-sidebar {
+  overflow-y: auto;
+}
+
+.portal-preview .admin-sidebar-label {
+  margin-top: 40px;
+}
+
+.portal-preview .admin-nav {
+  margin-bottom: 20px;
+}
+
+.portal-preview .admin-nav-link {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-preview .admin-nav-link span {
+  flex: 0 0 20px;
+}
+
+.portal-mobile-nav {
+  display: none;
+}
+
+.portal-student-select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  color: #5e6f89;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.portal-student-select select:disabled {
+  background: #edf1f7;
+  color: #6a788d;
+  cursor: not-allowed;
+}
+
+.portal-shortcuts, .portal-table-card {
+  margin-top: 24px;
+}
+
+.portal-shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 24px 28px;
+}
+
+.portal-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e8edf5;
+  border-radius: 11px;
+  background: #fff;
+  color: #243650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-shortcut:hover {
+  border-color: #b6cafa;
+  background: #f8faff;
+}
+
+.portal-shortcut-icon {
+  display: grid;
+  flex: 0 0 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 11px;
+  background: #edf3ff;
+  color: #4774d6;
+  font-size: 20px;
+}
+
+.portal-shortcut strong, .portal-shortcut small {
+  display: block;
+}
+
+.portal-shortcut strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.portal-shortcut small {
+  margin-top: 4px;
+  color: #7a879b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.portal-shortcut-arrow {
+  margin-left: auto;
+  color: #6b8ace;
+}
+
+.portal-table-scroll {
+  overflow-x: auto;
+}
+
+.portal-table {
+  width: 100%;
+  min-width: 360px;
+  border-collapse: collapse;
+}
+
+.portal-table th {
+  padding: 16px 28px;
+  border-bottom: 1px solid #edf1f7;
+  color: #77869d;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.portal-table td {
+  padding: 0;
+}
+
+.admin-future-section {
+  margin-top: 24px;
+}
+
+.admin-future-section > p {
+  margin: 0;
+  padding: 24px 28px;
+  color: #738098;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 700px) {
+  .preview-switcher span {
+    display: none;
+  }
+
+  .preview-switcher select {
+    max-width: 175px;
+  }
+
+  .portal-shortcut-grid {
+    grid-template-columns: 1fr;
+    padding: 20px;
+  }
+}
+
+@media (max-width: 600px) {
+  .portal-mobile-nav {
+    display: grid;
+    gap: 7px;
+    margin-top: 22px;
+    color: #5e6f89;
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .portal-mobile-nav select {
+    width: 100%;
+    max-width: none;
+    min-height: 44px;
+  }
+
+  .portal-student-select {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .portal-table {
+    min-width: 0;
+  }
+
+  .portal-table th {
+    padding: 14px 10px;
+  }
+}

@@ -1,0 +1,158 @@
+# Frontend - NEXVG Educação
+
+## Visão Geral
+
+Frontend moderno da plataforma NEXVG Educação desenvolvido com React, TypeScript, Vite e Tailwind CSS.
+
+## Arquitetura do Projeto
+
+```
+src/
+├── assets/              # Imagens e recursos estáticos
+├── components/          # Componentes reutilizáveis
+│   └── LoginForm/      # Componente do formulário de login
+├── context/            # Context API (autenticação, etc)
+├── layouts/            # Layouts globais
+├── pages/              # Páginas da aplicação
+│   ├── login/          # Páginas de login por perfil
+│   │   ├── StudentLogin.tsx
+│   │   ├── TeacherLogin.tsx
+│   │   ├── GuardianLogin.tsx
+│   │   ├── AdminLogin.tsx
+│   │   └── NexAdminLogin.tsx
+│   └── HomePage.tsx    # Página inicial
+├── types/              # Tipos TypeScript globais
+├── App.tsx             # Componente raiz com rotas
+└── index.css           # Estilos globais com Tailwind
+```
+
+## Tecnologias
+
+- **React** 19.3.1 - Biblioteca de UI
+- **TypeScript** - Tipagem estática
+- **Vite** 8.4.3 - Build tool e dev server
+- **Tailwind CSS** 4.3.5 - Framework de CSS utilitário
+- **React Router** 7.18.7 - Roteamento de páginas
+- **Axios** 1.22.0 - Cliente HTTP
+
+## Funcionalidades Implementadas
+
+### ✅ Fase 02 - Fundação Técnica (Parcial)
+
+#### Páginas de Login
+- **Portal do Aluno** (`/login/alunos`)
+  - Interface moderna com fundo contextuado
+  - Imagem de fundo fixa
+  - Formulário validado
+
+- **Portal do Professor** (`/login/professor`)
+  - Layout similar ao do aluno
+  - Imagem de fundo contextualizada
+
+- **Portal do Responsável** (`/login/responsavel`)
+  - Interface para pais/responsáveis
+  - Imagem de fundo apropriada
+
+- **Administração Escolar** (`/login/admin`)
+  - Interface para administradores de instituições
+
+- **Administração NEXVG** (`/login/adminnex`)
+  - Interface para administração da plataforma
+
+As páginas são demonstrações visuais: autenticação e autorização ainda não foram implementadas.
+Nos portais de aluno, professor e responsável, o formulário solicita o código da escola
+(identificador de acesso ou slug). O código ainda não é verificado nem vincula usuários;
+a validação do vínculo e das permissões deverá ocorrer no backend.
+
+Os painéis podem ser visualizados em `/previsualizacao/adminnex`,
+`/previsualizacao/admin`, `/previsualizacao/professor`,
+`/previsualizacao/alunos` e `/previsualizacao/responsavel`. Essas rotas são
+públicas e contêm somente demonstrações sem dados reais ou persistência; não são
+painéis protegidos. Cadastros e alterações estão desabilitados até a integração.
+
+#### Página Inicial
+- Galeria de portais com cards interativos
+- Navegação direta para cada portal de login
+- Design responsivo
+- Features destacadas
+
+#### Componentes Reutilizáveis
+- `LoginForm` - Formulário de login com validação
+- `LoginLayout` - Layout padrão para páginas de login
+- `AuthProvider` - Context para gerenciamento de autenticação
+
+## Estilos e Design
+
+### Animações
+- Imagem de fundo fixa nas páginas de login
+- **Hover effects** nos cards
+- **Transições suaves** entre estados
+
+### Paleta de Cores
+- Fundo escuro com gradientes
+- Destaques em azul, roxo, verde e vermelho
+- Campos translúcidos sobre a imagem de fundo
+
+### Responsividade
+- Mobile-first design
+- Breakpoints: sm (640px), md (768px), lg (1024px)
+- Funciona perfeitamente em qualquer dispositivo
+
+## Como Executar
+
+### Desenvolvimento
+```bash
+cd frontend
+npm install
+npm run dev
+```
+A aplicação estará disponível em `http://localhost:5173`
+
+### Build para Produção
+```bash
+npm run build
+npm run preview
+```
+
+### Linting
+```bash
+npm run lint
+```
+
+## Próximas Etapas
+
+### Fase 02 (Continuação)
+1. ✅ Criar estrutura frontend
+2. ✅ Implementar páginas de login
+3. ✅ Configurar React Router
+4. ⏳ Integração com backend (Fase 04)
+5. ⏳ Autenticação real (Fase 04)
+
+### Fase 03 (Backend)
+- [ ] Criar servidor Node.js + Express
+- [ ] Configurar PostgreSQL + Prisma
+- [ ] Implementar banco de dados
+- [ ] Validar isolamento multi-tenant
+
+### Fase 04 (Autenticação)
+- [ ] Implementar endpoints de login
+- [ ] Hash de senhas com bcrypt
+- [ ] JWT ou sessões
+- [ ] Recuperação de senha
+
+## Notas de Segurança
+
+⚠️ **Em desenvolvimento**: As páginas de login não possuem integração real com backend ainda. 
+Os endpoints e autenticação serão implementados nas próximas fases.
+
+## Estrutura de Variáveis de Ambiente
+
+Criar arquivo `.env` na raiz do frontend:
+```
+VITE_API_URL=http://localhost:3000/api
+VITE_APP_NAME=NEXVG Educação
+```
+
+## Contribuições
+
+Seguir o documento [AGENTS.md](/AGENTS.md) para guidelines de desenvolvimento.

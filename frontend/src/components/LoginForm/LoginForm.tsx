@@ -1,0 +1,120 @@
+import React, { useState } from 'react'
+import { Input } from '../Input'
+
+interface LoginFormProps {
+  requireSchoolIdentifier?: boolean
+}
+
+const SchoolIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 21v-4h4v4" />
+  </svg>
+)
+
+const EmailIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="m4 7 8 6 8-6" />
+  </svg>
+)
+
+const PasswordIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="4" y="10" width="16" height="11" rx="3" />
+    <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+  </svg>
+)
+
+const EyeIcon = ({ visible }: { visible: boolean }) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="2.5" />
+    {!visible && <path d="M4 4l16 16" />}
+  </svg>
+)
+
+export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = false }) => {
+  const [schoolIdentifier, setSchoolIdentifier] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<{ schoolIdentifier?: string; email?: string; password?: string }>({})
+  const [notice, setNotice] = useState('')
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    const errors: { schoolIdentifier?: string; email?: string; password?: string } = {}
+    if (requireSchoolIdentifier && !schoolIdentifier.trim()) errors.schoolIdentifier = 'Informe o código da escola.'
+    if (!email.trim()) errors.email = 'Informe seu e-mail.'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Informe um e-mail válido.'
+    if (!password) errors.password = 'Informe sua senha.'
+    setFieldErrors(errors)
+    setNotice(Object.keys(errors).length ? '' : 'A autenticação ainda não está disponível nesta demonstração.')
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="login-form" noValidate>
+      {requireSchoolIdentifier && (
+        <Input
+          id="school-identifier"
+          name="schoolIdentifier"
+          type="text"
+          label="Código da escola"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={schoolIdentifier}
+          onChange={(event) => {
+            setSchoolIdentifier(event.target.value)
+            setFieldErrors((current) => ({ ...current, schoolIdentifier: undefined }))
+            setNotice('')
+          }}
+          error={fieldErrors.schoolIdentifier}
+          placeholder="Ex.: colegio-alfa"
+          icon={<SchoolIcon />}
+        />
+      )}
+      <Input
+        id="email"
+        type="email"
+        label="E-mail"
+        autoComplete="username"
+        value={email}
+        onChange={(event) => {
+          setEmail(event.target.value)
+          setFieldErrors((current) => ({ ...current, email: undefined }))
+          setNotice('')
+        }}
+        error={fieldErrors.email}
+        placeholder="seuemail@exemplo.com"
+        icon={<EmailIcon />}
+      />
+      <Input
+        id="password"
+        type={showPassword ? 'text' : 'password'}
+        label="Senha"
+        autoComplete="current-password"
+        value={password}
+        onChange={(event) => {
+          setPassword(event.target.value)
+          setFieldErrors((current) => ({ ...current, password: undefined }))
+          setNotice('')
+        }}
+        error={fieldErrors.password}
+        placeholder="Digite sua senha"
+        icon={<PasswordIcon />}
+        endIcon={<EyeIcon visible={showPassword} />}
+        endIconLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+        onEndIconClick={() => setShowPassword((current) => !current)}
+      />
+      <div className="login-form-actions">
+        <button type="button" className="login-forgot" onClick={() => setNotice('A recuperação de senha ainda não está disponível nesta demonstração.')}>
+          Esqueceu sua senha?
+        </button>
+      </div>
+      {notice && <p className="login-notice" role="status">{notice}</p>}
+      <button type="submit" className="login-submit">
+        Entrar <span aria-hidden="true">→</span>
+      </button>
+    </form>
+  )
+}
