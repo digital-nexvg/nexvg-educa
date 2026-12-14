@@ -143,6 +143,11 @@ Nunca armazenar:
 
 A plataforma deverá possuir política de senhas adequada ao risco.
 
+O comprimento mínimo para novas senhas é de oito caracteres. Os fluxos de
+cadastro e alteração de senha deverão aplicar essa regra no backend; por ora,
+somente o provisionamento do administrador NEXVG está implementado.
+Recomenda-se usar senhas mais longas e nunca reutilizar senhas expostas.
+
 Deverá considerar:
 
 * Comprimento mínimo.

@@ -2,6 +2,7 @@ import { stdin, stdout } from 'node:process'
 import { createInterface, emitKeypressEvents } from 'node:readline'
 import { hash, argon2id } from 'argon2'
 import { getDatabase } from './database.ts'
+import { isValidPasswordLength } from './password-policy.ts'
 
 class ProvisionError extends Error {}
 let database: ReturnType<typeof getDatabase> | undefined
@@ -56,9 +57,9 @@ async function provision(): Promise<void> {
       email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new ProvisionError('Identificação inválida.')
   }
-  const password = await askSecret('Nova senha (mínimo 14 caracteres, não aparece na tela): ')
+  const password = await askSecret('Nova senha (mínimo 8 caracteres, não aparece na tela): ')
   const confirmation = await askSecret('Confirme a senha: ')
-  if (password.length < 14 || password.length > 256 || password !== confirmation) {
+  if (!isValidPasswordLength(password) || password !== confirmation) {
     throw new ProvisionError('As senhas não coincidem ou não atendem ao comprimento exigido.')
   }
   const passwordHash = await hash(password, { type: argon2id })

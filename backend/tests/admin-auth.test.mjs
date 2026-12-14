@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import express from 'express'
 import { hash, argon2id } from 'argon2'
 import { createAuthRouter } from '../dist/auth.js'
+import { isValidPasswordLength } from '../dist/password-policy.js'
 
 const origin = 'https://development.example.test'
 const attempts = new Map()
@@ -62,6 +63,14 @@ function login(username, password, requestOrigin = origin) {
     body: JSON.stringify({ username, password }),
   })
 }
+
+test('política aceita a partir de oito caracteres, respeitando o limite da autenticação', () => {
+  assert.equal(isValidPasswordLength('1234567'), false)
+  assert.equal(isValidPasswordLength('12345678'), true)
+  assert.equal(isValidPasswordLength('😀'.repeat(4)), false)
+  assert.equal(isValidPasswordLength('a'.repeat(256)), true)
+  assert.equal(isValidPasswordLength('a'.repeat(257)), false)
+})
 
 test('login cria sessão protegida e logout revoga o acesso', async () => {
   const response = await login(' ADMIN-TEST ', 'synthetic-password-for-tests')

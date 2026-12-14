@@ -40,8 +40,9 @@ As rotas `POST /api/v1/admin/auth/login`, `GET /api/v1/admin/auth/session` e
 e verificação do papel global. O login normaliza o usuário em minúsculas.
 Depois de aplicar a migração e executar o build, `npm run admin:provision`
 cria o primeiro superadministrador em um terminal interativo. O comando pede
-nome, usuário, e-mail e senha sem exibir a senha, e recusa criar outro
+nome, usuário, e-mail e senha de pelo menos oito caracteres sem exibi-la, e recusa criar outro
 superadministrador. Não forneça a senha pela linha de comando ou pelo chat.
+Os demais perfis ainda não possuem autenticação implementada.
 Não há ainda recuperação nem alteração de senha, nem auditoria completa.
 Essas rotas e o provisionamento exigem revisão e testes antes de produção.
 
