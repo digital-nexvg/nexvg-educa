@@ -32,14 +32,20 @@ enum GlobalRole {
   SUPER_ADMIN
 }
 
+enum SchoolRole {
+  SCHOOL_ADMIN
+}
+
 model School {
   id          String       @id @default(uuid()) @db.Uuid
   name        String
   slug        String       @unique
+  email       String?
   status      SchoolStatus @default(PENDING)
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
   memberships Membership[]
+  auditLogs   AuditLog[]
 
   @@map("schools")
 }
@@ -50,12 +56,16 @@ model User {
   email        String       @unique
   username     String?      @unique
   passwordHash String       @map("password_hash")
+  mustChangePassword Boolean @default(false) @map("must_change_password")
+  temporaryPasswordExpiresAt DateTime? @map("temporary_password_expires_at")
   status       UserStatus   @default(PENDING)
   createdAt    DateTime     @default(now()) @map("created_at")
   updatedAt    DateTime     @updatedAt @map("updated_at")
   memberships  Membership[]
   globalRoles  UserGlobalRole[]
   sessions     Session[]
+  auditLogs    AuditLog[]   @relation("AuditActor")
+  auditTargets AuditLog[]   @relation("AuditTarget")
 
   @@map("users")
 }
@@ -69,10 +79,21 @@ model Membership {
   updatedAt DateTime         @updatedAt @map("updated_at")
   user      User             @relation(fields: [userId], references: [id], onDelete: Restrict)
   school    School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  roles       MembershipRole[]
+  sessions    Session[]
 
   @@unique([userId, schoolId])
   @@index([schoolId])
   @@map("memberships")
+}
+
+model MembershipRole {
+  membershipId String     @map("membership_id") @db.Uuid
+  role         SchoolRole
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+
+  @@id([membershipId, role])
+  @@map("membership_roles")
 }
 
 model UserGlobalRole {
@@ -87,14 +108,31 @@ model UserGlobalRole {
 model Session {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
+  membershipId String? @map("membership_id") @db.Uuid
   tokenHash String    @unique @map("token_hash")
   expiresAt DateTime  @map("expires_at")
   revokedAt DateTime? @map("revoked_at")
   createdAt DateTime  @default(now()) @map("created_at")
   user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  membership Membership? @relation(fields: [membershipId], references: [id], onDelete: Restrict)
 
   @@index([userId])
   @@map("sessions")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String   @map("actor_id") @db.Uuid
+  targetUserId String? @map("target_user_id") @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  event     String
+  createdAt DateTime @default(now()) @map("created_at")
+  actor     User     @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  targetUser User?   @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@index([schoolId, createdAt])
+  @@map("audit_logs")
 }
 
 model LoginAttempt {

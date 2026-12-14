@@ -44,7 +44,18 @@ nome, usuário, e-mail e senha de pelo menos oito caracteres sem exibi-la, e rec
 superadministrador. Não forneça a senha pela linha de comando ou pelo chat.
 Após um login bem-sucedido, o contador de tentativas da conta é reiniciado;
 os limites continuam aplicáveis a tentativas inválidas e ao tráfego global.
-Os demais perfis ainda não possuem autenticação implementada.
+Os perfis de secretaria, coordenador, professor, aluno e responsável ainda
+não possuem autenticação implementada.
+
+O acesso inicial do administrador escolar utiliza vínculo institucional,
+senha provisória com validade de 48 horas e troca obrigatória no primeiro
+acesso. A NEXVG pode reemitir a senha e revogar as sessões anteriores.
+O login inicial aceita um único vínculo ativo de administrador escolar por
+usuário; a seleção entre várias escolas ainda não foi implementada.
+Execute `ALLOW_DEV_INTEGRATION_TESTS=1 node tests/integration/school-postgres.mjs`
+somente no Railway de desenvolvimento, após build e migração; o teste cria e
+remove registros fictícios e recusa outros ambientes. RLS e revisão completa
+de segurança permanecem pendentes: não utilizar dados reais de escolas.
 Não há ainda recuperação nem alteração de senha, nem auditoria completa.
 Essas rotas e o provisionamento exigem revisão e testes antes de produção.
 

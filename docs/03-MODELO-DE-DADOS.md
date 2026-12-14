@@ -188,6 +188,18 @@ Um professor poderá possuir vínculo com duas escolas, mantendo permissões ind
 
 A combinação de user_id e school_id deverá ser única quando representar um vínculo institucional único.
 
+Na implementação inicial do administrador escolar, MembershipRole associa o
+vínculo a um papel institucional enumerado (`SCHOOL_ADMIN`), permitindo mais
+de um papel por vínculo. O cadastro dinâmico de Role, Permission e
+RolePermission continua previsto para etapas posteriores. A sessão escolar
+referencia o vínculo utilizado, além do usuário; o backend valida que ambos
+pertencem à mesma pessoa e estão ativos.
+
+O usuário criado para a escola possui indicação de troca obrigatória e prazo de
+validade da senha provisória. School armazena também o e-mail de contato; os
+dados já existentes permanecem válidos. Eventos de criação de escola, emissão
+de senha provisória e troca inicial são registrados sem senhas em AuditLog.
+
 5.3. Session
 
 Representa uma sessão autenticada.

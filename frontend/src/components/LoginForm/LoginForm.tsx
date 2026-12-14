@@ -5,6 +5,7 @@ import { Input } from '../Input'
 interface LoginFormProps {
   requireSchoolIdentifier?: boolean
   adminLogin?: boolean
+  schoolAdminLogin?: boolean
 }
 
 const SchoolIcon = () => (
@@ -35,7 +36,8 @@ const EyeIcon = ({ visible }: { visible: boolean }) => (
   </svg>
 )
 
-export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = false, adminLogin = false }) => {
+export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = false, adminLogin = false, schoolAdminLogin = false }) => {
+  const usernameLogin = adminLogin || schoolAdminLogin
   const navigate = useNavigate()
   const [schoolIdentifier, setSchoolIdentifier] = useState('')
   const [email, setEmail] = useState('')
@@ -49,30 +51,30 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
     event.preventDefault()
     const errors: { schoolIdentifier?: string; email?: string; password?: string } = {}
     if (requireSchoolIdentifier && !schoolIdentifier.trim()) errors.schoolIdentifier = 'Informe o código da escola.'
-    if (!email.trim()) errors.email = adminLogin ? 'Informe seu usuário.' : 'Informe seu e-mail.'
-    else if (adminLogin && !/^[a-z0-9._-]{3,64}$/i.test(email.trim())) errors.email = 'Informe um usuário válido.'
-    else if (!adminLogin && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Informe um e-mail válido.'
+    if (!email.trim()) errors.email = usernameLogin ? 'Informe seu usuário.' : 'Informe seu e-mail.'
+    else if (usernameLogin && !/^[a-z0-9._-]{3,64}$/i.test(email.trim())) errors.email = 'Informe um usuário válido.'
+    else if (!usernameLogin && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Informe um e-mail válido.'
     if (!password) errors.password = 'Informe sua senha.'
     setFieldErrors(errors)
     setNotice('')
     if (Object.keys(errors).length) return
-    if (!adminLogin) {
+    if (!usernameLogin) {
       setNotice('A autenticação ainda não está disponível nesta demonstração.')
       return
     }
 
     setSubmitting(true)
     try {
-      const response = await fetch('/api/v1/admin/auth/login', {
+      const response = await fetch(schoolAdminLogin ? '/api/v1/school/auth/login' : '/api/v1/admin/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify({ username: email.trim(), password }),
       })
       if (response.status === 204) {
-        navigate('/painel/adminnex', { replace: true })
+        navigate(schoolAdminLogin ? '/painel/admin' : '/painel/adminnex', { replace: true })
       } else if (response.status === 401) {
-        setNotice('Usuário ou senha inválidos.')
+        setNotice(schoolAdminLogin ? 'Credenciais inválidas ou acesso indisponível. Se a senha provisória expirou, solicite outra à NEXVG.' : 'Usuário ou senha inválidos.')
       } else if (response.status === 429) {
         setNotice('Muitas tentativas. Tente novamente mais tarde.')
       } else {
@@ -108,8 +110,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
       )}
       <Input
         id="email"
-        type={adminLogin ? 'text' : 'email'}
-        label={adminLogin ? 'Usuário' : 'E-mail'}
+        type={usernameLogin ? 'text' : 'email'}
+        label={usernameLogin ? 'Usuário' : 'E-mail'}
         autoComplete="username"
         value={email}
         onChange={(event) => {
@@ -118,7 +120,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
           setNotice('')
         }}
         error={fieldErrors.email}
-        placeholder={adminLogin ? 'Seu usuário' : 'seuemail@exemplo.com'}
+        placeholder={usernameLogin ? 'Seu usuário' : 'seuemail@exemplo.com'}
         icon={<EmailIcon />}
       />
       <Input
@@ -140,7 +142,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
         onEndIconClick={() => setShowPassword((current) => !current)}
       />
       <div className="login-form-actions">
-        <button type="button" className="login-forgot" onClick={() => setNotice('A recuperação de senha ainda não está disponível nesta demonstração.')}>
+        <button type="button" className="login-forgot" onClick={() => setNotice(schoolAdminLogin ? 'Solicite uma nova senha provisória à NEXVG.' : 'A recuperação de senha ainda não está disponível nesta demonstração.')}>
           Esqueceu sua senha?
         </button>
       </div>

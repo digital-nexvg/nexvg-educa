@@ -144,9 +144,15 @@ Nunca armazenar:
 A plataforma deverá possuir política de senhas adequada ao risco.
 
 O comprimento mínimo para novas senhas é de oito caracteres. Os fluxos de
-cadastro e alteração de senha deverão aplicar essa regra no backend; por ora,
-somente o provisionamento do administrador NEXVG está implementado.
+cadastro e alteração de senha deverão aplicar essa regra no backend, inclusive
+no provisionamento e na troca inicial do administrador escolar.
 Recomenda-se usar senhas mais longas e nunca reutilizar senhas expostas.
+
+Para o primeiro administrador escolar, a senha provisória expira em 48 horas,
+exige troca no primeiro acesso e não é retornada pela API. A reemissão é
+restrita ao superadministrador e revoga as sessões anteriores. A entrega da
+senha deve ocorrer por canal seguro fora da plataforma. RLS e a auditoria de
+segurança abrangente continuam pendentes de implementação e validação.
 
 Deverá considerar:
 

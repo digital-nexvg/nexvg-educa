@@ -9,6 +9,7 @@ import { NexAdminLoginPage } from './pages/login/NexAdminLogin'
 import { NexAdminPreview } from './pages/NexAdminPreview'
 import { PortalPreview } from './pages/PortalPreview'
 import { ProtectedNexAdmin } from './pages/ProtectedNexAdmin'
+import { ProtectedSchoolAdmin } from './pages/ProtectedSchoolAdmin'
 import './index.css'
 
 function App() {
@@ -23,6 +24,7 @@ function App() {
           <Route path="/login/admin" element={<AdminLoginPage />} />
           <Route path="/login/adminnex" element={<NexAdminLoginPage />} />
           <Route path="/painel/adminnex" element={<ProtectedNexAdmin />} />
+          <Route path="/painel/admin" element={<ProtectedSchoolAdmin />} />
           <Route path="/previsualizacao/adminnex" element={<NexAdminPreview />} />
           <Route path="/previsualizacao/admin" element={<PortalPreview key="admin" profile="admin" />} />
           <Route path="/previsualizacao/professor" element={<PortalPreview key="professor" profile="professor" />} />
