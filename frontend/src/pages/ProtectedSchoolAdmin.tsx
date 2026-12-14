@@ -10,7 +10,7 @@ type Status =
   | { kind: 'change' }
   | { kind: 'allowed'; schoolName: string }
 
-export function ProtectedSchoolAdmin() {
+export function ProtectedSchoolAdmin({ teacher = false }: { teacher?: boolean }) {
   const [status, setStatus] = useState<Status>({ kind: 'loading' })
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -18,10 +18,11 @@ export function ProtectedSchoolAdmin() {
   const [busy, setBusy] = useState(false)
   const [sessionVersion, setSessionVersion] = useState(0)
   const navigate = useNavigate()
+  const authPath = teacher ? '/api/v1/teacher/auth' : '/api/v1/school/auth'
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/v1/school/auth/session', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
+    fetch(`${authPath}/session`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
       .then(async (response) => {
         if (response.status === 401) return setStatus({ kind: 'unauthorized' })
         if (!response.ok) return setStatus({ kind: 'error' })
@@ -35,7 +36,7 @@ export function ProtectedSchoolAdmin() {
       })
       .catch(() => { if (!controller.signal.aborted) setStatus({ kind: 'error' }) })
     return () => controller.abort()
-  }, [sessionVersion])
+  }, [authPath, sessionVersion])
 
   async function changePassword(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -46,7 +47,7 @@ export function ProtectedSchoolAdmin() {
     }
     setBusy(true)
     try {
-      const response = await fetch('/api/v1/school/auth/change-password', {
+      const response = await fetch(`${authPath}/change-password`, {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
       })
@@ -68,9 +69,9 @@ export function ProtectedSchoolAdmin() {
     setBusy(true)
     setError('')
     try {
-      const response = await fetch('/api/v1/school/auth/logout', { method: 'POST', credentials: 'same-origin' })
+      const response = await fetch(`${authPath}/logout`, { method: 'POST', credentials: 'same-origin' })
       if (response.status !== 204) throw new Error('Não foi possível sair. Tente novamente.')
-      navigate('/login/admin', { replace: true })
+      navigate(teacher ? '/login/professor' : '/login/admin', { replace: true })
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível sair.')
     } finally {
@@ -78,11 +79,11 @@ export function ProtectedSchoolAdmin() {
     }
   }
 
-  if (status.kind === 'unauthorized') return <Navigate to="/login/admin" replace />
+  if (status.kind === 'unauthorized') return <Navigate to={teacher ? '/login/professor' : '/login/admin'} replace />
   if (status.kind === 'loading') return <main role="status">Verificando acesso...</main>
   if (status.kind === 'error') return <main role="alert">Não foi possível verificar a sessão. Tente novamente.</main>
   if (status.kind === 'allowed') {
-    return <PortalPreview profile="admin" schoolName={status.schoolName} onLogout={logout} busy={busy} error={error} />
+    return <PortalPreview profile={teacher ? 'professor' : 'admin'} schoolName={status.schoolName} onLogout={logout} busy={busy} error={error} />
   }
   return (
     <main className="admin-content">

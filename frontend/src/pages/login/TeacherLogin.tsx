@@ -8,7 +8,7 @@ export const TeacherLoginPage: React.FC = () => {
       title="Portal do Professor"
       backgroundImage="https://images.unsplash.com/photo-1509062522246-3755977927d7?w=1200&h=1400&fit=crop"
     >
-      <LoginForm requireSchoolIdentifier />
+      <LoginForm requireSchoolIdentifier teacherLogin />
     </LoginLayout>
   )
 }

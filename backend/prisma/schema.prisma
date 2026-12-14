@@ -34,6 +34,7 @@ enum GlobalRole {
 
 enum SchoolRole {
   SCHOOL_ADMIN
+  TEACHER
 }
 
 model School {
@@ -46,6 +47,12 @@ model School {
   updatedAt   DateTime     @updatedAt @map("updated_at")
   memberships Membership[]
   auditLogs   AuditLog[]
+  academicYears AcademicYear[]
+  gradeLevels GradeLevel[]
+  classes SchoolClass[]
+  subjects Subject[]
+  teachers Teacher[]
+  teachingAssignments TeachingAssignment[]
 
   @@map("schools")
 }
@@ -81,8 +88,10 @@ model Membership {
   school    School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   roles       MembershipRole[]
   sessions    Session[]
+  teacher     Teacher?
 
   @@unique([userId, schoolId])
+  @@unique([id, schoolId])
   @@index([schoolId])
   @@map("memberships")
 }
@@ -141,4 +150,91 @@ model LoginAttempt {
   expiresAt DateTime @map("expires_at")
 
   @@map("login_attempts")
+}
+
+model AcademicYear {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  name      String
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  createdAt DateTime @default(now()) @map("created_at")
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  classes   SchoolClass[]
+
+  @@unique([schoolId, name])
+  @@unique([id, schoolId])
+  @@map("academic_years")
+}
+
+model GradeLevel {
+  id       String @id @default(uuid()) @db.Uuid
+  schoolId String @map("school_id") @db.Uuid
+  name     String
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  classes  SchoolClass[]
+
+  @@unique([schoolId, name])
+  @@unique([id, schoolId])
+  @@map("grade_levels")
+}
+
+model SchoolClass {
+  id             String @id @default(uuid()) @db.Uuid
+  schoolId       String @map("school_id") @db.Uuid
+  academicYearId String @map("academic_year_id") @db.Uuid
+  gradeLevelId   String @map("grade_level_id") @db.Uuid
+  name           String
+  school         School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  academicYear   AcademicYear @relation(fields: [academicYearId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  gradeLevel     GradeLevel @relation(fields: [gradeLevelId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  assignments    TeachingAssignment[]
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, academicYearId, name])
+  @@map("school_classes")
+}
+
+model Subject {
+  id          String @id @default(uuid()) @db.Uuid
+  schoolId    String @map("school_id") @db.Uuid
+  name        String
+  school      School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  assignments TeachingAssignment[]
+  teachers    Teacher[]
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, name])
+  @@map("subjects")
+}
+
+model Teacher {
+  id           String @id @default(uuid()) @db.Uuid
+  schoolId     String @map("school_id") @db.Uuid
+  membershipId String @unique @map("membership_id") @db.Uuid
+  subjectId    String @map("subject_id") @db.Uuid
+  contact      String
+  school       School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  membership   Membership @relation(fields: [membershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  subject      Subject @relation(fields: [subjectId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  assignments  TeachingAssignment[]
+
+  @@unique([membershipId, schoolId])
+  @@unique([id, schoolId])
+  @@map("teachers")
+}
+
+model TeachingAssignment {
+  id        String @id @default(uuid()) @db.Uuid
+  schoolId  String @map("school_id") @db.Uuid
+  teacherId String @map("teacher_id") @db.Uuid
+  classId   String @map("class_id") @db.Uuid
+  subjectId String @map("subject_id") @db.Uuid
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  teacher   Teacher @relation(fields: [teacherId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  class     SchoolClass @relation(fields: [classId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  subject   Subject @relation(fields: [subjectId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@unique([schoolId, teacherId, classId, subjectId])
+  @@map("teaching_assignments")
 }

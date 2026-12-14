@@ -6,6 +6,7 @@ interface LoginFormProps {
   requireSchoolIdentifier?: boolean
   adminLogin?: boolean
   schoolAdminLogin?: boolean
+  teacherLogin?: boolean
 }
 
 const SchoolIcon = () => (
@@ -36,8 +37,8 @@ const EyeIcon = ({ visible }: { visible: boolean }) => (
   </svg>
 )
 
-export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = false, adminLogin = false, schoolAdminLogin = false }) => {
-  const usernameLogin = adminLogin || schoolAdminLogin
+export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = false, adminLogin = false, schoolAdminLogin = false, teacherLogin = false }) => {
+  const usernameLogin = adminLogin || schoolAdminLogin || teacherLogin
   const navigate = useNavigate()
   const [schoolIdentifier, setSchoolIdentifier] = useState('')
   const [email, setEmail] = useState('')
@@ -65,16 +66,16 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
 
     setSubmitting(true)
     try {
-      const response = await fetch(schoolAdminLogin ? '/api/v1/school/auth/login' : '/api/v1/admin/auth/login', {
+      const response = await fetch(teacherLogin ? '/api/v1/teacher/auth/login' : schoolAdminLogin ? '/api/v1/school/auth/login' : '/api/v1/admin/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ username: email.trim(), password }),
+        body: JSON.stringify({ username: email.trim(), password, ...(teacherLogin ? { schoolIdentifier: schoolIdentifier.trim() } : {}) }),
       })
       if (response.status === 204) {
-        navigate(schoolAdminLogin ? '/painel/admin' : '/painel/adminnex', { replace: true })
+        navigate(teacherLogin ? '/painel/professor' : schoolAdminLogin ? '/painel/admin' : '/painel/adminnex', { replace: true })
       } else if (response.status === 401) {
-        setNotice(schoolAdminLogin ? 'Credenciais inválidas ou acesso indisponível. Se a senha provisória expirou, solicite outra à NEXVG.' : 'Usuário ou senha inválidos.')
+        setNotice(teacherLogin ? 'Credenciais inválidas ou acesso indisponível. Se a senha provisória expirou, contate sua escola.' : schoolAdminLogin ? 'Credenciais inválidas ou acesso indisponível. Se a senha provisória expirou, solicite outra à NEXVG.' : 'Usuário ou senha inválidos.')
       } else if (response.status === 429) {
         setNotice('Muitas tentativas. Tente novamente mais tarde.')
       } else {
@@ -142,7 +143,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
         onEndIconClick={() => setShowPassword((current) => !current)}
       />
       <div className="login-form-actions">
-        <button type="button" className="login-forgot" onClick={() => setNotice(schoolAdminLogin ? 'Solicite uma nova senha provisória à NEXVG.' : 'A recuperação de senha ainda não está disponível nesta demonstração.')}>
+        <button type="button" className="login-forgot" onClick={() => setNotice(teacherLogin ? 'Contate a administração da sua escola.' : schoolAdminLogin ? 'Solicite uma nova senha provisória à NEXVG.' : 'A recuperação de senha ainda não está disponível nesta demonstração.')}>
           Esqueceu sua senha?
         </button>
       </div>

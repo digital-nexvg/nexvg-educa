@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { PreviewSwitcher } from './PreviewSwitcher'
+import { SchoolStaffManagement } from './SchoolStaffManagement'
+import { TeacherClasses } from './TeacherClasses'
 import './NexAdminPreview.css'
 import './PortalPreview.css'
 
@@ -84,7 +86,7 @@ const portals: Record<Profile, PortalConfig> = {
 
 type PortalProps =
   | { profile: Profile; schoolName?: never; onLogout?: never; busy?: never; error?: never }
-  | { profile: 'admin'; schoolName: string; onLogout: () => void; busy: boolean; error: string }
+  | { profile: 'admin' | 'professor'; schoolName: string; onLogout: () => void; busy: boolean; error: string }
 
 export function PortalPreview({ profile, schoolName, onLogout, busy, error }: PortalProps) {
   const config = portals[profile]
@@ -129,7 +131,7 @@ export function PortalPreview({ profile, schoolName, onLogout, busy, error }: Po
           <div className="admin-notice" role="status">
             <span aria-hidden="true">ⓘ</span>
             {authenticated
-              ? <p><strong>Ambiente de testes.</strong> As seções e os indicadores ainda não estão integrados.</p>
+              ? <p><strong>Ambiente de testes.</strong> As demais seções e os indicadores ainda não estão integrados.</p>
               : <p><strong>Pré-visualização pública.</strong> Sem autenticação, dados reais ou operações disponíveis.</p>}
           </div>
           {error && <p role="alert">{error}</p>}
@@ -156,7 +158,7 @@ export function PortalPreview({ profile, schoolName, onLogout, busy, error }: Po
               <p>{selected ? selected.description : config.description}</p>
               {authenticated && <p>Instituição: {schoolName}</p>}
             </div>
-            {selected?.action && <button type="button" className="admin-primary-button" disabled>{selected.action}</button>}
+            {selected?.action && !(authenticated && profile === 'admin' && (selected.id === 'turmas' || selected.id === 'equipe')) && <button type="button" className="admin-primary-button" disabled>{selected.action}</button>}
           </section>
 
           {!selected ? (
@@ -185,6 +187,10 @@ export function PortalPreview({ profile, schoolName, onLogout, busy, error }: Po
                 </div>
               </section>
             </>
+          ) : authenticated && profile === 'admin' && (selected.id === 'turmas' || selected.id === 'equipe') ? (
+            <SchoolStaffManagement key={selected.id} section={selected.id} />
+          ) : authenticated && profile === 'professor' && selected.id === 'turmas' ? (
+            <TeacherClasses />
           ) : (
             <section className="admin-card portal-table-card" aria-label={selected.title}>
               <div className="admin-section-heading"><div><p className="admin-eyebrow">VISUALIZAÇÃO DA SEÇÃO</p><h2>{selected.title}</h2></div><span className="admin-section-caption">{authenticated ? 'Em desenvolvimento' : 'Pré-visualização'}</span></div>

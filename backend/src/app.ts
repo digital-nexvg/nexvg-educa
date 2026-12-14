@@ -4,6 +4,7 @@ import { checkDatabase } from './database.ts'
 import { createAuthRouter } from './auth.ts'
 import { createSchoolsRouter } from './schools.ts'
 import { createSchoolAuthRouter } from './school-auth.ts'
+import { createSchoolStaffRouter, createTeacherClassesRouter } from './school-staff.ts'
 
 export function createApp(checkConnection: () => Promise<void> = checkDatabase) {
   const app = express()
@@ -27,6 +28,9 @@ export function createApp(checkConnection: () => Promise<void> = checkDatabase) 
   app.use('/api/v1/admin/auth', createAuthRouter())
   app.use('/api/v1/admin/schools', createSchoolsRouter())
   app.use('/api/v1/school/auth', createSchoolAuthRouter())
+  app.use('/api/v1/teacher/auth', createSchoolAuthRouter(undefined, 'TEACHER'))
+  app.use('/api/v1/teacher/classes', createTeacherClassesRouter())
+  app.use('/api/v1/school', createSchoolStaffRouter())
 
   app.use((_request, response) => {
     response.status(404).json({ error: 'Rota não encontrada.' })
