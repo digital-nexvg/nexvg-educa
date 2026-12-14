@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { argon2id, hash, verify } from 'argon2'
 import { app } from '../../dist/app.js'
@@ -20,6 +20,8 @@ const usernames = [username, `alpha-${suffix}`, `beta-${suffix}`]
 const schoolIds = []
 const userIds = []
 let server
+const rlsRole = `test_school_rls_${suffix}`
+let rlsRoleCreated = false
 
 try {
   const globalAdmin = await db.user.create({
@@ -75,6 +77,31 @@ try {
   const schools = (await listed.json()).schools.filter((item) => schoolIds.includes(item.id))
   assert.equal(schools.length, 2)
   assert.equal(JSON.stringify(schools).includes(password), false)
+  await db.$executeRawUnsafe(`CREATE ROLE "${rlsRole}" NOLOGIN NOSUPERUSER NOBYPASSRLS`)
+  rlsRoleCreated = true
+  await db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO "${rlsRole}"`)
+  await db.$executeRawUnsafe(`GRANT SELECT, INSERT ON public.audit_logs TO "${rlsRole}"`)
+  const schoolAudit = (schoolId) => db.$transaction(async (transaction) => {
+    await transaction.$executeRawUnsafe(`SET LOCAL ROLE "${rlsRole}"`)
+    if (schoolId) await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`
+    return transaction.auditLog.findMany({
+      where: { schoolId: { in: schoolIds } },
+      select: { schoolId: true },
+    })
+  })
+  assert.equal((await schoolAudit()).length, 0)
+  const alphaAudit = await schoolAudit(schoolIds[0])
+  const betaAudit = await schoolAudit(schoolIds[1])
+  assert.ok(alphaAudit.length > 0 && alphaAudit.every((entry) => entry.schoolId === schoolIds[0]))
+  assert.ok(betaAudit.length > 0 && betaAudit.every((entry) => entry.schoolId === schoolIds[1]))
+  await assert.rejects(db.$transaction(async (transaction) => {
+    await transaction.$executeRawUnsafe(`SET LOCAL ROLE "${rlsRole}"`)
+    await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolIds[0]}, true)`
+    await transaction.$executeRaw`
+      INSERT INTO "audit_logs" ("id", "actor_id", "school_id", "event")
+      VALUES (${randomUUID()}::uuid, ${globalAdmin.id}::uuid, ${schoolIds[1]}::uuid, 'RLS_TEST')
+    `
+  }), (error) => error.meta?.code === '42501' && /row.level security/i.test(error.meta?.message ?? ''))
   const alphaLogin = await login('/school/auth/login', usernames[1], password)
   const betaLogin = await login('/school/auth/login', usernames[2], password)
   assert.equal(alphaLogin.status, 204)
@@ -147,6 +174,11 @@ try {
     await db.user.deleteMany({ where: { id: { in: userIds } } })
   }
   if (schoolIds.length) await db.school.deleteMany({ where: { id: { in: schoolIds } } })
+  if (rlsRoleCreated) {
+    await db.$executeRawUnsafe(`REVOKE SELECT, INSERT ON public.audit_logs FROM "${rlsRole}"`)
+    await db.$executeRawUnsafe(`REVOKE USAGE ON SCHEMA public FROM "${rlsRole}"`)
+    await db.$executeRawUnsafe(`DROP ROLE "${rlsRole}"`)
+  }
   const accountKeys = usernames.map((value) => `account:${createHash('sha256').update(value).digest('hex')}`)
   await db.loginAttempt.deleteMany({ where: { key: { in: accountKeys } } })
   await db.$disconnect()

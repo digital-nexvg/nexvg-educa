@@ -178,6 +178,7 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
           tokenHash: digest(newToken), expiresAt: new Date(Date.now() + SESSION_MS),
         },
       })
+      await transaction.$queryRaw`SELECT set_config('app.school_id', ${session.membership.schoolId}, true)`
       await transaction.auditLog.create({
         data: { actorId: session.userId, targetUserId: session.userId, schoolId: session.membership.schoolId, event: 'SCHOOL_ADMIN_PASSWORD_CHANGED' },
       })

@@ -90,6 +90,7 @@ export function createSchoolsRouter(database: DatabaseProvider = getDatabase): R
             roles: { create: { role: 'SCHOOL_ADMIN' } },
           },
         })
+        await transaction.$queryRaw`SELECT set_config('app.school_id', ${createdSchool.id}, true)`
         await transaction.auditLog.create({
           data: { actorId: response.locals.actorId, targetUserId: user.id, schoolId: createdSchool.id, event: 'SCHOOL_CREATED' },
         })
@@ -128,6 +129,7 @@ export function createSchoolsRouter(database: DatabaseProvider = getDatabase): R
         data: { passwordHash, mustChangePassword: true, temporaryPasswordExpiresAt: new Date(Date.now() + TEMPORARY_PASSWORD_MS) },
       })
       await transaction.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } })
+      await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`
       await transaction.auditLog.create({
         data: { actorId: response.locals.actorId, targetUserId: userId, schoolId, event: 'SCHOOL_ADMIN_PASSWORD_RESET' },
       })

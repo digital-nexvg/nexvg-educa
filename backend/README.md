@@ -56,6 +56,11 @@ Execute `ALLOW_DEV_INTEGRATION_TESTS=1 node tests/integration/school-postgres.mj
 somente no Railway de desenvolvimento, após build e migração; o teste cria e
 remove registros fictícios e recusa outros ambientes. RLS e revisão completa
 de segurança permanecem pendentes: não utilizar dados reais de escolas.
+Há uma migração de RLS para `audit_logs`, com contexto local por transação e
+teste com papel restrito. Ela não protege o sistema enquanto a conexão normal
+usar superusuário ou outro papel capaz de contornar RLS. A configuração e
+validação do papel da aplicação, a proteção dos demais dados escolares e a
+revisão de segurança ainda são necessárias.
 Não há ainda recuperação nem alteração de senha, nem auditoria completa.
 Essas rotas e o provisionamento exigem revisão e testes antes de produção.
 
