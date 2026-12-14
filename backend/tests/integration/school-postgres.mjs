@@ -2,16 +2,28 @@ import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { argon2id, hash, verify } from 'argon2'
+import { PrismaPg } from '@prisma/adapter-pg'
 import { app } from '../../dist/app.js'
 import { getDatabase } from '../../dist/database.js'
+import { PrismaClient } from '../../dist/generated/prisma/client.js'
 
 if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'development' || process.env.ALLOW_DEV_INTEGRATION_TESTS !== '1') {
   throw new Error('Teste permitido somente no ambiente de desenvolvimento explicitamente autorizado.')
 }
+if (process.env.TEST_ADMIN_DATABASE_URL) {
+  const runtime = new URL(process.env.DATABASE_URL)
+  const admin = new URL(process.env.TEST_ADMIN_DATABASE_URL)
+  if (runtime.hostname !== 'postgres.railway.internal' || admin.hostname !== runtime.hostname ||
+      admin.port !== runtime.port || admin.pathname !== runtime.pathname) {
+    throw new Error('As conexões de teste devem apontar para o mesmo banco de desenvolvimento.')
+  }
+}
 
 const origin = 'https://integration.example.test'
 process.env.APP_ORIGIN = origin
-const db = getDatabase()
+const db = process.env.TEST_ADMIN_DATABASE_URL
+  ? new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.TEST_ADMIN_DATABASE_URL }) })
+  : getDatabase()
 const suffix = randomBytes(10).toString('hex')
 const username = `test-admin-${suffix}`
 const password = 'synthetic-temporary-password'
