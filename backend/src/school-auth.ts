@@ -9,8 +9,9 @@ import {
 import type { DatabaseProvider } from './auth.ts'
 import { getDatabase } from './database.ts'
 import { isValidPasswordLength } from './password-policy.ts'
+import type { SchoolRole } from './generated/prisma/enums.ts'
 
-async function schoolSession(request: Request, database: DatabaseProvider) {
+export async function schoolSession(request: Request, database: DatabaseProvider, role: SchoolRole = 'SCHOOL_ADMIN') {
   const token = sessionToken(request)
   if (!token) return null
   const session = await database().session.findFirst({
@@ -19,7 +20,7 @@ async function schoolSession(request: Request, database: DatabaseProvider) {
       user: { status: 'ACTIVE' },
       membership: {
         status: 'ACTIVE', school: { status: 'ACTIVE' },
-        roles: { some: { role: 'SCHOOL_ADMIN' } },
+        roles: { some: { role } },
       },
     },
     select: {
@@ -34,7 +35,7 @@ async function schoolSession(request: Request, database: DatabaseProvider) {
   return { ...session, membership: session.membership }
 }
 
-export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase): Router {
+export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase, role: SchoolRole = 'SCHOOL_ADMIN'): Router {
   const router = Router()
   router.use(json({ limit: '2kb' }))
 
@@ -51,7 +52,10 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
       return
     }
     const username = body.username.trim().toLowerCase()
-    if (!/^[a-z0-9._-]{3,64}$/.test(username) || body.password.length < 1 || body.password.length > 256) {
+    const schoolIdentifier = 'schoolIdentifier' in body && typeof body.schoolIdentifier === 'string'
+      ? body.schoolIdentifier.trim().toLowerCase() : ''
+    if (!/^[a-z0-9._-]{3,64}$/.test(username) || body.password.length < 1 || body.password.length > 256 ||
+        (role === 'TEACHER' && (schoolIdentifier.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(schoolIdentifier)))) {
       response.status(400).json({ error: 'Informe usuário e senha válidos.' })
       return
     }
@@ -65,7 +69,11 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
       select: {
         id: true, status: true, passwordHash: true, mustChangePassword: true, temporaryPasswordExpiresAt: true,
         memberships: {
-          where: { status: 'ACTIVE', school: { status: 'ACTIVE' }, roles: { some: { role: 'SCHOOL_ADMIN' } } },
+          where: {
+            status: 'ACTIVE',
+            school: { status: 'ACTIVE', ...(role === 'TEACHER' ? { slug: schoolIdentifier } : {}) },
+            roles: { some: { role } },
+          },
           select: { id: true },
         },
       },
@@ -89,7 +97,7 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
             { mustChangePassword: true, temporaryPasswordExpiresAt: { gt: new Date() } },
           ],
           memberships: {
-            some: { id: membership.id, status: 'ACTIVE', school: { status: 'ACTIVE' }, roles: { some: { role: 'SCHOOL_ADMIN' } } },
+            some: { id: membership.id, status: 'ACTIVE', school: { status: 'ACTIVE' }, roles: { some: { role } } },
           },
         },
         select: { id: true },
@@ -111,7 +119,7 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
 
   router.get('/session', async (request, response) => {
     response.setHeader('Cache-Control', 'no-store')
-    const session = await schoolSession(request, database)
+    const session = await schoolSession(request, database, role)
     if (!session) {
       response.status(401).json({ error: 'Sessão inválida ou expirada.' })
       return
@@ -127,7 +135,7 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
       response.status(403).json({ error: 'Origem não autorizada.' })
       return
     }
-    const session = await schoolSession(request, database)
+    const session = await schoolSession(request, database, role)
     if (!session) {
       response.status(401).json({ error: 'Sessão inválida ou expirada.' })
       return
@@ -161,7 +169,7 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
           },
           membership: {
             userId: session.userId, status: 'ACTIVE', school: { status: 'ACTIVE' },
-            roles: { some: { role: 'SCHOOL_ADMIN' } },
+            roles: { some: { role } },
           },
         },
         select: { id: true },
@@ -180,7 +188,7 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase)
       })
       await transaction.$queryRaw`SELECT set_config('app.school_id', ${session.membership.schoolId}, true)`
       await transaction.auditLog.create({
-        data: { actorId: session.userId, targetUserId: session.userId, schoolId: session.membership.schoolId, event: 'SCHOOL_ADMIN_PASSWORD_CHANGED' },
+        data: { actorId: session.userId, targetUserId: session.userId, schoolId: session.membership.schoolId, event: role === 'TEACHER' ? 'TEACHER_PASSWORD_CHANGED' : 'SCHOOL_ADMIN_PASSWORD_CHANGED' },
       })
       return true
     })

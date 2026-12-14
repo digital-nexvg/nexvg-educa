@@ -66,6 +66,11 @@ da conexão da aplicação. Essa proteção cobre apenas auditoria; os demais da
 escolares e a revisão de segurança ainda precisam de proteção e validação.
 Antes de aplicar esse código em outro ambiente, configure seu papel restrito e
 aplique a migração de RLS usando uma credencial administrativa separada.
+O cadastro de turmas e professores está em desenvolvimento: a nova migração
+e as políticas das tabelas escolares ainda precisam ser aplicadas e testadas.
+Professores recebem senha inicial válida por 48 horas, com troca no primeiro
+acesso; a reemissão de senha do professor ainda não está disponível. O cadastro
+inicial cria uma nova conta e não associa uma conta já existente a outra escola.
 Não há ainda recuperação de senha, alteração voluntária de senha nem auditoria completa.
 Essas rotas e o provisionamento exigem revisão e testes antes de produção.
 

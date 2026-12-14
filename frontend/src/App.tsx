@@ -25,6 +25,7 @@ function App() {
           <Route path="/login/adminnex" element={<NexAdminLoginPage />} />
           <Route path="/painel/adminnex" element={<ProtectedNexAdmin />} />
           <Route path="/painel/admin" element={<ProtectedSchoolAdmin />} />
+          <Route path="/painel/professor" element={<ProtectedSchoolAdmin teacher />} />
           <Route path="/previsualizacao/adminnex" element={<NexAdminPreview />} />
           <Route path="/previsualizacao/admin" element={<PortalPreview key="admin" profile="admin" />} />
           <Route path="/previsualizacao/professor" element={<PortalPreview key="professor" profile="professor" />} />
