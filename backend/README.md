@@ -29,12 +29,12 @@ nomes, mas os comandos ainda não carregam um arquivo `.env` automaticamente.
 Não registre credenciais no código nem as compartilhe na conversa.
 
 O cliente Prisma é gerado automaticamente antes do build. A migração inicial
-usa UUID e deve ser aplicada somente em banco de desenvolvimento vazio após
-verificação. Não altere uma migração que já tenha sido aplicada.
+usa UUID e foi aplicada aos bancos novos de desenvolvimento e de produção
+preparado para testes. Não altere uma migração que já tenha sido aplicada.
 
-## Acesso administrativo em desenvolvimento
+## Acesso administrativo inicial
 
-Configure `APP_ORIGIN` com a origem HTTPS exata do frontend de desenvolvimento.
+Configure `APP_ORIGIN` com a origem HTTPS exata do frontend do mesmo ambiente.
 As rotas `POST /api/v1/admin/auth/login`, `GET /api/v1/admin/auth/session` e
 `POST /api/v1/admin/auth/logout` usam sessão de até oito horas, cookie HttpOnly
 e verificação do papel global. O login normaliza o usuário em minúsculas.
@@ -42,9 +42,13 @@ Depois de aplicar a migração e executar o build, `npm run admin:provision`
 cria o primeiro superadministrador em um terminal interativo. O comando pede
 nome, usuário, e-mail e senha de pelo menos oito caracteres sem exibi-la, e recusa criar outro
 superadministrador. Não forneça a senha pela linha de comando ou pelo chat.
+No Railway de produção, confirme o ambiente e o banco antes de usar
+`npm run admin:provision -- --production`; sem essa confirmação o comando
+continua restrito ao desenvolvimento ou ao ambiente local.
 Os demais perfis ainda não possuem autenticação implementada.
 Não há ainda recuperação nem alteração de senha, nem auditoria completa.
-Essas rotas e o provisionamento exigem revisão e testes antes de produção.
+O ambiente inicial não está pronto para dados de escolas: faltam revisão de
+segurança, recuperação de senha, backups e teste de restauração.
 
 O `npm audit` identificou três alertas de severidade alta na cadeia de
 desenvolvimento do Prisma (`effect` via `@prisma/config`). A correção oferecida

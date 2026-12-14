@@ -45,7 +45,7 @@ export function NexAdminPreview({ authenticated = false, onLogout }: { authentic
           <div className="admin-notice" role="status">
             <span aria-hidden="true">ⓘ</span>
             <p>{authenticated
-              ? <><strong>Ambiente de desenvolvimento.</strong> O cadastro de escolas ainda não está disponível. Não insira dados reais.</>
+              ? <><strong>Ambiente inicial.</strong> O cadastro de escolas ainda não está disponível. Não insira dados reais.</>
               : <><strong>Pré-visualização pública.</strong> Este painel demonstrativo não exige autenticação nem permite cadastrar escolas. Não insira dados reais.</>}</p>
           </div>
 

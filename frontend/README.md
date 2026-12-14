@@ -59,8 +59,9 @@ src/
 - **Administração NEXVG** (`/login/adminnex`)
   - Interface para administração da plataforma
 
-Nesta branch, o login NEXVG está em implementação para desenvolvimento;
-os demais logins continuam demonstrações visuais sem autenticação.
+O login NEXVG conecta-se ao backend do ambiente inicial; os demais logins
+continuam demonstrações visuais sem autenticação. Não insira dados reais de
+escolas nesta versão.
 Nos portais de aluno, professor e responsável, o formulário solicita o código da escola
 (identificador de acesso ou slug). O código ainda não é verificado nem vincula usuários;
 a validação do vínculo e das permissões deverá ocorrer no backend.

@@ -5,6 +5,7 @@ import express from 'express'
 import { hash, argon2id } from 'argon2'
 import { createAuthRouter } from '../dist/auth.js'
 import { isValidPasswordLength } from '../dist/password-policy.js'
+import { isProvisionEnvironmentAllowed } from '../dist/provision-environment.js'
 
 const origin = 'https://development.example.test'
 const attempts = new Map()
@@ -63,6 +64,15 @@ function login(username, password, requestOrigin = origin) {
     body: JSON.stringify({ username, password }),
   })
 }
+
+test('provisionamento de produção exige confirmação e ambiente corretos', () => {
+  assert.equal(isProvisionEnvironmentAllowed('production', false), false)
+  assert.equal(isProvisionEnvironmentAllowed('production', true), true)
+  assert.equal(isProvisionEnvironmentAllowed('development', false), true)
+  assert.equal(isProvisionEnvironmentAllowed('development', true), false)
+  assert.equal(isProvisionEnvironmentAllowed(undefined, true), false)
+  assert.equal(isProvisionEnvironmentAllowed('staging', false), false)
+})
 
 test('política aceita a partir de oito caracteres, respeitando o limite da autenticação', () => {
   assert.equal(isValidPasswordLength('1234567'), false)

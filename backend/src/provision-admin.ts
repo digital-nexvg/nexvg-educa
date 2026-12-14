@@ -3,6 +3,7 @@ import { createInterface, emitKeypressEvents } from 'node:readline'
 import { hash, argon2id } from 'argon2'
 import { getDatabase } from './database.ts'
 import { isValidPasswordLength } from './password-policy.ts'
+import { isProvisionEnvironmentAllowed } from './provision-environment.ts'
 
 class ProvisionError extends Error {}
 let database: ReturnType<typeof getDatabase> | undefined
@@ -39,8 +40,8 @@ async function askSecret(question: string): Promise<string> {
 
 async function provision(): Promise<void> {
   if (!stdin.isTTY || !stdout.isTTY) throw new ProvisionError('É necessário um terminal interativo.')
-  if (process.env.RAILWAY_ENVIRONMENT_NAME && process.env.RAILWAY_ENVIRONMENT_NAME !== 'development') {
-    throw new ProvisionError('Este comando está limitado ao ambiente de desenvolvimento.')
+  if (!isProvisionEnvironmentAllowed(process.env.RAILWAY_ENVIRONMENT_NAME, process.argv.includes('--production'))) {
+    throw new ProvisionError('Ambiente não autorizado. Para produção, informe --production no ambiente Railway correto.')
   }
   const prompt = createInterface({ input: stdin, output: stdout })
   const ask = (question: string) => new Promise<string>((resolve) => prompt.question(question, resolve))
