@@ -196,6 +196,56 @@ export function createSchoolStaffRouter(database: DatabaseProvider = getDatabase
     }
   })
 
+  router.post('/teachers/:teacherId/temporary-password', async (request, response) => {
+    const body: unknown = request.body
+    if (!uuid.test(request.params.teacherId) || !isRecord(body) || typeof body.password !== 'string' ||
+        !isValidPasswordLength(body.password)) {
+      response.status(400).json({ error: 'Informe uma senha de pelo menos oito caracteres.' })
+      return
+    }
+    const schoolId: string = response.locals.schoolId
+    const passwordHash = await hash(body.password, { type: argon2id })
+    const changed = await database().$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`
+      const teacher = await transaction.teacher.findFirst({
+        where: { id: request.params.teacherId, schoolId },
+        select: { membership: { select: { userId: true } } },
+      })
+      if (!teacher) return false
+      const userId = teacher.membership.userId
+      await transaction.$queryRaw`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR UPDATE`
+      const authorized = await transaction.teacher.findFirst({
+        where: {
+          id: request.params.teacherId, schoolId,
+          membership: {
+            userId, status: 'ACTIVE', school: { status: 'ACTIVE' },
+            roles: { some: { role: 'TEACHER' }, every: { role: 'TEACHER' } },
+            user: {
+              status: 'ACTIVE', globalRoles: { none: {} },
+              memberships: { none: { schoolId: { not: schoolId } } },
+            },
+          },
+        },
+        select: { id: true },
+      })
+      if (!authorized) return false
+      await transaction.user.update({
+        where: { id: userId },
+        data: { passwordHash, mustChangePassword: true, temporaryPasswordExpiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000) },
+      })
+      await transaction.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } })
+      await transaction.auditLog.create({
+        data: { actorId: response.locals.actorId, targetUserId: userId, schoolId, event: 'TEACHER_PASSWORD_RESET' },
+      })
+      return true
+    })
+    if (!changed) {
+      response.status(404).json({ error: 'Professor não encontrado ou acesso indisponível.' })
+      return
+    }
+    response.status(204).end()
+  })
+
   return router
 }
 

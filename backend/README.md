@@ -46,8 +46,8 @@ nome, usuário, e-mail e senha de pelo menos oito caracteres sem exibi-la, e rec
 superadministrador. Não forneça a senha pela linha de comando ou pelo chat.
 Após um login bem-sucedido, o contador de tentativas da conta é reiniciado;
 os limites continuam aplicáveis a tentativas inválidas e ao tráfego global.
-Os perfis de secretaria, coordenador, professor, aluno e responsável ainda
-não possuem autenticação implementada.
+Os perfis de secretaria, coordenador, aluno e responsável ainda não possuem
+autenticação implementada. O acesso de professor está em desenvolvimento.
 
 O acesso inicial do administrador escolar utiliza vínculo institucional,
 senha provisória com validade de 48 horas e troca obrigatória no primeiro
@@ -55,22 +55,25 @@ acesso. A NEXVG pode reemitir a senha e revogar as sessões anteriores.
 O login inicial aceita um único vínculo ativo de administrador escolar por
 usuário; a seleção entre várias escolas ainda não foi implementada.
 Execute `ALLOW_DEV_INTEGRATION_TESTS=1 node tests/integration/school-postgres.mjs`
-somente no Railway de desenvolvimento, após build e migração; o teste cria e
-remove registros fictícios e recusa outros ambientes. RLS e revisão completa
-de segurança permanecem pendentes: não utilizar dados reais de escolas.
+somente no Railway de desenvolvimento, após build e migração, com `DATABASE_URL`
+usando o papel restrito e `TEST_ADMIN_DATABASE_URL` usando credencial administrativa
+temporária. O teste cria e remove registros fictícios e recusa outros ambientes.
+RLS e revisão completa de segurança permanecem pendentes: não utilizar dados reais.
 Há uma migração de RLS para `audit_logs`, com contexto local por transação e
 teste com papel restrito. A inicialização e a prontidão exigem RLS ativado e
 forçado nessa tabela e rejeitam credenciais privilegiadas ou ligadas ao papel
 proprietário. A conexão administrativa para migrações deve permanecer separada
-da conexão da aplicação. Essa proteção cobre apenas auditoria; os demais dados
-escolares e a revisão de segurança ainda precisam de proteção e validação.
+da conexão da aplicação. Em desenvolvimento, as tabelas de turmas e professores
+também têm RLS; as demais proteções e a revisão de segurança permanecem pendentes.
 Antes de aplicar esse código em outro ambiente, configure seu papel restrito e
 aplique a migração de RLS usando uma credencial administrativa separada.
-O cadastro de turmas e professores está em desenvolvimento: a nova migração
-e as políticas das tabelas escolares ainda precisam ser aplicadas e testadas.
+O cadastro de turmas e professores está em desenvolvimento: a migração e as
+políticas das tabelas escolares foram aplicadas e testadas nesse ambiente,
+mas ainda não foram aplicadas em produção.
 Professores recebem senha inicial válida por 48 horas, com troca no primeiro
-acesso; a reemissão de senha do professor ainda não está disponível. O cadastro
-inicial cria uma nova conta e não associa uma conta já existente a outra escola.
+acesso. A escola pode reemitir a senha e encerrar as sessões anteriores quando
+o usuário não tiver outro perfil ou vínculo com outra escola. O cadastro inicial cria
+uma nova conta e não associa uma conta já existente a outra escola.
 Não há ainda recuperação de senha, alteração voluntária de senha nem auditoria completa.
 Essas rotas e o provisionamento exigem revisão e testes antes de produção.
 

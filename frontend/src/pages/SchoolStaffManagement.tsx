@@ -33,6 +33,7 @@ export function SchoolStaffManagement({ section }: { section: 'turmas' | 'equipe
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [showForm, setShowForm] = useState(false)
+  const [resetTeacher, setResetTeacher] = useState<Teacher | null>(null)
 
   const refresh = useCallback(async () => {
     const classData = await load('/api/v1/school/classes')
@@ -96,6 +97,34 @@ export function SchoolStaffManagement({ section }: { section: 'turmas' | 'equipe
     }
   }
 
+  async function resetPassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!resetTeacher) return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    if (fields.get('password') !== fields.get('confirmation')) {
+      setError('As senhas provisórias não coincidem.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch(`/api/v1/school/teachers/${encodeURIComponent(resetTeacher.id)}/temporary-password`, {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: fields.get('password') }),
+      })
+      if (!response.ok) throw new Error('Não foi possível emitir a senha provisória. Verifique a sessão e o vínculo do professor.')
+      form.reset()
+      setResetTeacher(null)
+      setNotice('Nova senha provisória criada. Entregue-a por um canal seguro; ela é válida por 48 horas.')
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : 'Não foi possível emitir a senha provisória.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="admin-card admin-school-form">
       {error && <p role="alert">{error}</p>}
@@ -137,7 +166,20 @@ export function SchoolStaffManagement({ section }: { section: 'turmas' | 'equipe
           )}
           {section === 'turmas'
             ? classes.length ? <ul>{classes.map((item) => <li key={item.id}>{item.name} — {item.gradeLevel.name} — {item.academicYear.name}</li>)}</ul> : <p>Nenhuma turma cadastrada.</p>
-            : teachers.length ? <ul>{teachers.map((item) => <li key={item.id}>{item.membership.user.name} — {item.subject.name}</li>)}</ul> : <p>Nenhum professor cadastrado.</p>}
+            : teachers.length ? <ul>{teachers.map((item) => <li key={item.id}>
+              {item.membership.user.name} — {item.subject.name}{' '}
+              <button type="button" className="admin-secondary-button" onClick={() => { setResetTeacher(item); setError(''); setNotice('') }}>Emitir nova senha provisória</button>
+            </li>)}</ul> : <p>Nenhum professor cadastrado.</p>}
+          {resetTeacher && <form onSubmit={resetPassword}>
+            <h2>Nova senha provisória</h2>
+            <p>Para {resetTeacher.membership.user.name}. As sessões existentes serão encerradas.</p>
+            <div className="admin-form-grid">
+              <label>Senha provisória<input name="password" type="password" required minLength={8} maxLength={256} autoComplete="new-password" /></label>
+              <label>Confirme a senha<input name="confirmation" type="password" required minLength={8} maxLength={256} autoComplete="new-password" /></label>
+            </div>
+            <button type="button" className="admin-secondary-button" onClick={() => setResetTeacher(null)} disabled={busy}>Cancelar</button>{' '}
+            <button type="submit" className="admin-primary-button" disabled={busy}>{busy ? 'Salvando...' : 'Confirmar nova senha'}</button>
+          </form>}
         </>
       )}
     </section>

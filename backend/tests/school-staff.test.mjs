@@ -17,8 +17,16 @@ const tokens = {
 }
 let createdUser
 let assignments
+let resetData
+let revoked
+const teacherId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+const userId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 const transaction = {
-  async $queryRaw(_strings, schoolId) { assert.equal(schoolId, alpha); return [] },
+  async $queryRaw(strings, value) {
+    if (strings[0].includes('set_config')) assert.equal(value, alpha)
+    else assert.equal(value, userId)
+    return []
+  },
   schoolClass: {
     async count({ where }) {
       assert.equal(where.schoolId, alpha)
@@ -26,9 +34,25 @@ const transaction = {
     },
   },
   subject: { async upsert() { return { id: 'subject' } } },
-  user: { async create({ data }) { createdUser = data; return { id: 'user' } } },
+  user: {
+    async create({ data }) { createdUser = data; return { id: 'user' } },
+    async update({ where, data }) { assert.equal(where.id, userId); resetData = data },
+  },
+  session: { async updateMany({ where }) { assert.equal(where.userId, userId); revoked = true } },
   membership: { async create() { return { id: 'membership' } } },
-  teacher: { async create() { return { id: 'teacher' } } },
+  teacher: {
+    async create() { return { id: 'teacher' } },
+    async findFirst({ where, select }) {
+      assert.equal(where.schoolId, alpha)
+      if (where.id !== teacherId) return null
+      if (!select.membership) {
+        assert.equal(where.membership.roles.some.role, 'TEACHER')
+        assert.equal(where.membership.roles.every.role, 'TEACHER')
+        assert.equal(where.membership.user.memberships.none.schoolId.not, alpha)
+      }
+      return select.membership ? { membership: { userId } } : { id: teacherId }
+    },
+  },
   teachingAssignment: {
     async createMany({ data }) { assignments = data },
     async findMany({ where }) {
@@ -100,4 +124,17 @@ test('rejeita turma de outra escola e cadastra vínculo autorizado', async () =>
 test('lista apenas atribuições do professor autenticado', async () => {
   assert.equal((await request('/teacher/classes', tokens.admin)).status, 401)
   assert.equal((await request('/teacher/classes', tokens.teacher)).status, 200)
+})
+
+test('reemite senha apenas para professor da escola e revoga sessões', async () => {
+  resetData = undefined
+  revoked = false
+  const reset = (id, token) => request(`/school/teachers/${id}/temporary-password`, token, { password: 'synthetic-new-password' })
+  assert.equal((await reset(teacherId, tokens.teacher)).status, 401)
+  assert.equal((await reset(betaClass, tokens.admin)).status, 404)
+  assert.equal(resetData, undefined)
+  assert.equal((await reset(teacherId, tokens.admin)).status, 204)
+  assert.equal(resetData.mustChangePassword, true)
+  assert.notEqual(resetData.passwordHash, 'synthetic-new-password')
+  assert.equal(revoked, true)
 })

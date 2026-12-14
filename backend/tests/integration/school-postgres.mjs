@@ -11,6 +11,9 @@ import { PrismaClient } from '../../dist/generated/prisma/client.js'
 if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'development' || process.env.ALLOW_DEV_INTEGRATION_TESTS !== '1') {
   throw new Error('Teste permitido somente no ambiente de desenvolvimento explicitamente autorizado.')
 }
+if (!process.env.DATABASE_URL || !process.env.TEST_ADMIN_DATABASE_URL) {
+  throw new Error('São necessárias conexões separadas para a aplicação e para a administração do teste.')
+}
 if (process.env.TEST_ADMIN_DATABASE_URL) {
   const runtime = new URL(process.env.DATABASE_URL)
   const admin = new URL(process.env.TEST_ADMIN_DATABASE_URL)
@@ -29,7 +32,7 @@ const suffix = randomBytes(10).toString('hex')
 const username = `test-admin-${suffix}`
 const password = 'synthetic-temporary-password'
 const permanentPassword = 'synthetic-permanent-password'
-const usernames = [username, `alpha-${suffix}`, `beta-${suffix}`]
+const usernames = [username, `alpha-${suffix}`, `beta-${suffix}`, `teacher-${suffix}`]
 const schoolIds = []
 const userIds = []
 let server
@@ -165,6 +168,67 @@ try {
   alphaCookie = cookie(alphaPermanentLogin)
   assert.deepEqual(await (await request('/school/auth/session', 'GET', undefined, alphaCookie)).json(),
     { authenticated: true, changeRequired: false, school: { name: 'Synthetic alpha' } })
+  const betaChange = await request('/school/auth/change-password', 'POST', { password: permanentPassword }, betaCookie)
+  assert.equal(betaChange.status, 204)
+  betaCookie = cookie(betaChange)
+  const classBody = { grade: 'Synthetic grade', year: '2026', startDate: '2026-01-01', endDate: '2026-12-31' }
+  const makeClass = async (name, adminCookie) => {
+    const response = await request('/school/classes', 'POST', { ...classBody, name }, adminCookie)
+    assert.equal(response.status, 201)
+    return (await response.json()).id
+  }
+  const alphaClass = await makeClass('Synthetic assigned', alphaCookie)
+  await makeClass('Synthetic unassigned', alphaCookie)
+  const betaClass = await makeClass('Synthetic beta', betaCookie)
+  const teacherBody = {
+    name: 'Synthetic Teacher', email: `${usernames[3]}@example.test`, contact: '123456789',
+    subject: 'Synthetic subject', username: usernames[3], password, classIds: [betaClass],
+  }
+  assert.equal((await request('/school/teachers', 'POST', teacherBody, alphaCookie)).status, 400)
+  const teacherResponse = await request('/school/teachers', 'POST', { ...teacherBody, classIds: [alphaClass] }, alphaCookie)
+  assert.equal(teacherResponse.status, 201)
+  const teacherId = (await teacherResponse.json()).id
+  const betaTeachers = await request('/school/teachers', 'GET', undefined, betaCookie)
+  assert.equal(betaTeachers.status, 200)
+  assert.equal((await betaTeachers.json()).teachers.some((item) => item.id === teacherId), false)
+  const runtime = getDatabase()
+  const visibleSubjects = (schoolId) => runtime.$transaction(async (transaction) => {
+    if (schoolId) await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`
+    return transaction.subject.findMany({ where: { schoolId: { in: schoolIds } } })
+  })
+  assert.equal((await visibleSubjects()).length, 0)
+  const alphaSubjects = await visibleSubjects(schoolIds[0])
+  assert.equal(alphaSubjects.length, 1)
+  assert.ok(alphaSubjects.every((item) => item.schoolId === schoolIds[0]))
+  assert.equal((await visibleSubjects(schoolIds[1])).length, 0)
+  await assert.rejects(runtime.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolIds[0]}, true)`
+    await transaction.$executeRaw`
+      INSERT INTO "subjects" ("id", "school_id", "name")
+      VALUES (${randomUUID()}::uuid, ${schoolIds[1]}::uuid, 'Synthetic cross-school')
+    `
+  }), (error) => error.meta?.driverAdapterError?.cause?.originalCode === '42501')
+  const teacherLogin = (schoolIdentifier, secret) => request('/teacher/auth/login', 'POST', {
+    schoolIdentifier, username: usernames[3], password: secret,
+  })
+  assert.equal((await teacherLogin(`beta-${suffix}`, password)).status, 401)
+  const teacherSession = await teacherLogin(`alpha-${suffix}`, password)
+  assert.equal(teacherSession.status, 204)
+  let teacherCookie = cookie(teacherSession)
+  assert.equal((await request('/teacher/classes', 'GET', undefined, teacherCookie)).status, 403)
+  const teacherChange = await request('/teacher/auth/change-password', 'POST', { password: permanentPassword }, teacherCookie)
+  assert.equal(teacherChange.status, 204)
+  teacherCookie = cookie(teacherChange)
+  const teacherClasses = await request('/teacher/classes', 'GET', undefined, teacherCookie)
+  assert.equal(teacherClasses.status, 200)
+  const assignedClasses = (await teacherClasses.json()).assignments
+  assert.equal(assignedClasses.length, 1)
+  assert.equal(assignedClasses[0].class.name, 'Synthetic assigned')
+  assert.equal((await request(`/school/teachers/${teacherId}/temporary-password`, 'POST', { password }, betaCookie)).status, 404)
+  assert.equal((await request(`/school/teachers/${teacherId}/temporary-password`, 'POST', { password }, alphaCookie)).status, 204)
+  assert.equal((await request('/teacher/classes', 'GET', undefined, teacherCookie)).status, 401)
+  assert.equal((await teacherLogin(`alpha-${suffix}`, permanentPassword)).status, 401)
+  assert.equal((await teacherLogin(`alpha-${suffix}`, password)).status, 204)
   const resetPath = `/admin/schools/${schoolIds[0]}/administrators/${userIds[1]}/temporary-password`
   assert.equal((await request(resetPath, 'POST', { password }, betaCookie)).status, 401)
   assert.equal((await request(`/admin/schools/${schoolIds[1]}/administrators/${userIds[1]}/temporary-password`, 'POST', { password }, adminCookie)).status, 404)
@@ -198,6 +262,12 @@ try {
   for (const school of createdSchools) if (!schoolIds.includes(school.id)) schoolIds.push(school.id)
   if (schoolIds.length) {
     await db.auditLog.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.teachingAssignment.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.teacher.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.schoolClass.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.subject.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.gradeLevel.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.academicYear.deleteMany({ where: { schoolId: { in: schoolIds } } })
   }
   if (userIds.length) {
     await db.session.deleteMany({ where: { userId: { in: userIds } } })
