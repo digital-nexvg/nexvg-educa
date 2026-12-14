@@ -24,6 +24,7 @@ async function askSecret(question: string): Promise<string> {
     const cleanup = () => {
       stdin.off('keypress', onKey)
       stdin.setRawMode(false)
+      stdin.pause()
       stdout.write('\n')
     }
     const onKey = (text: string, key: { name?: string; ctrl?: boolean }) => {
