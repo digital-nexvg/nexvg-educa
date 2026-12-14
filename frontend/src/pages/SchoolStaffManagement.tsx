@@ -150,7 +150,7 @@ export function SchoolStaffManagement({ section }: { section: 'turmas' | 'equipe
                     <label>E-mail<input type="email" name="email" required maxLength={254} /></label>
                     <label>Contato<input type="tel" name="contact" required maxLength={50} /></label>
                     <label>Matéria<input name="subject" required maxLength={120} /></label>
-                    <label>Login<input name="username" required minLength={3} maxLength={64} pattern="[A-Za-z0-9._-]{3,64}" autoComplete="off" /></label>
+                    <label>Login<input name="username" required minLength={3} maxLength={64} pattern="[A-Za-z0-9._\-]{3,64}" autoComplete="off" /></label>
                     <label>Senha provisória<input name="password" type="password" required minLength={8} maxLength={256} autoComplete="new-password" /></label>
                     <fieldset>
                       <legend>Turmas</legend>
