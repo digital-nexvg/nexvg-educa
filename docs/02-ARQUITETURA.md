@@ -328,6 +328,9 @@ A autorização definitiva deverá sempre acontecer no backend.
 Na etapa inicial do administrador escolar, a sessão registra o vínculo escolar
 e o backend revalida usuário, vínculo, papel e escola em cada consulta da
 sessão. A troca da senha provisória é exigida antes da liberação do painel.
+Após a troca, as sessões anteriores são revogadas e uma nova sessão vinculada
+à mesma escola é emitida para acesso direto ao painel. As seções escolares
+ainda não integradas permanecem indisponíveis.
 O RLS permanece uma camada adicional pendente; a autorização no backend não
 substitui sua implementação nem os testes de isolamento exigidos.
 
