@@ -42,6 +42,8 @@ Depois de aplicar a migração e executar o build, `npm run admin:provision`
 cria o primeiro superadministrador em um terminal interativo. O comando pede
 nome, usuário, e-mail e senha de pelo menos oito caracteres sem exibi-la, e recusa criar outro
 superadministrador. Não forneça a senha pela linha de comando ou pelo chat.
+Após um login bem-sucedido, o contador de tentativas da conta é reiniciado;
+os limites continuam aplicáveis a tentativas inválidas e ao tráfego global.
 No Railway de produção, confirme o ambiente e o banco antes de usar
 `npm run admin:provision -- --production`; sem essa confirmação o comando
 continua restrito ao desenvolvimento ou ao ambiente local.

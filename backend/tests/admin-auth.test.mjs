@@ -39,6 +39,9 @@ const database = {
       if (session) session.revokedAt = data.revokedAt
     },
   },
+  loginAttempt: {
+    async deleteMany({ where }) { attempts.delete(where.key) },
+  },
 }
 const app = express()
 app.use('/api/v1/admin/auth', createAuthRouter(() => database))
@@ -102,6 +105,18 @@ test('nega senha inválida, usuário sem papel e origem não autorizada', async 
   assert.equal((await login('admin-test', 'synthetic-password-for-tests')).status, 401)
   user.status = 'ACTIVE'
   assert.equal((await login('admin-test', 'synthetic-password-for-tests', 'https://other.example.test')).status, 403)
+})
+
+test('acessos válidos não acumulam bloqueio; tentativas inválidas continuam limitadas', async () => {
+  attempts.clear()
+  for (let i = 0; i < 11; i++) {
+    assert.equal((await login('admin-test', 'synthetic-password-for-tests')).status, 204)
+  }
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await login('admin-test', 'wrong')).status, 401)
+  }
+  assert.equal((await login('admin-test', 'synthetic-password-for-tests')).status, 429)
+  attempts.clear()
 })
 
 test('nega sessão expirada e limita tentativas repetidas', async () => {
