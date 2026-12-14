@@ -53,7 +53,7 @@ Usuários	User, Membership, Session
 Permissões	Role, Permission, MembershipRole, RolePermission
 Pessoas	Student, Teacher, Guardian, StudentGuardian
 Estrutura acadêmica	AcademicYear, GradeLevel, Class, Subject
-Matrículas	Enrollment, TeachingAssignment
+Matrículas	Enrollment, ClassEnrollment, TeachingAssignment
 Avaliações	GradePeriod, Assessment, Grade
 Frequência	Attendance, AttendanceRecord
 Atividades	Activity, ActivitySubmission
@@ -148,7 +148,7 @@ Campos:
 * id
 * name
 * email
-* username (opcional, previsto para o superadministrador NEXVG; regras pendentes)
+* username (opcional, previsto para administradores; único na plataforma)
 * password_hash
 * phone
 * status
@@ -162,9 +162,12 @@ Uma pessoa poderá ter vínculos diferentes em instituições diferentes.
 
 O e-mail deverá seguir uma política global de identificação e unicidade, com normalização antes do armazenamento.
 
-O superadministrador NEXVG também poderá entrar com um nome de usuário. O e-mail
-continua fazendo parte da identidade. As regras de unicidade, normalização e
-provisionamento seguro do nome de usuário devem ser definidas antes de implementar o login.
+Os administradores NEXVG e escolares poderão entrar com nome de usuário único na plataforma. O e-mail continua fazendo parte da identidade.
+
+Para o acesso inicial de desenvolvimento do superadministrador, o nome de usuário
+é normalizado com remoção de espaços nas extremidades e conversão para minúsculas,
+aceitando letras ASCII, números, ponto, hífen e sublinhado. O provisionamento
+interativo normaliza também o e-mail e exige senha sem exibi-la no terminal.
 
 5.2. Membership
 
@@ -222,6 +225,8 @@ Exemplos:
 * GUARDIAN
 
 Os papéis globais da plataforma deverão ser diferenciados dos papéis atribuídos dentro de uma instituição.
+O modelo inicial utiliza UserGlobalRole para o papel global SUPER_ADMIN; ele não
+concede acesso automático aos dados acadêmicos das instituições.
 
 6.2. Permission
 
@@ -460,17 +465,18 @@ A estrutura deverá permitir disciplinas configuráveis por instituição.
 
 9.1. Enrollment
 
-Representa a matrícula de um aluno em uma turma e em um ano letivo.
+Representa a matrícula de um aluno em uma instituição e em um ano letivo. O cadastro Student permanece o mesmo ao longo de sua trajetória na instituição.
 
 Campos:
 
 * id
 * school_id
 * student_id
-* class_id
 * academic_year_id
+* grade_level_id
 * enrollment_number
 * enrollment_date
+* end_date (opcional)
 * status
 * created_at
 * updated_at
@@ -483,13 +489,32 @@ Status possíveis:
 * CANCELLED
 * COMPLETED
 
-A matrícula deverá possuir integridade referencial com aluno, turma e ano letivo.
+A matrícula deverá possuir integridade referencial com aluno, instituição, série ou etapa e ano letivo.
 
-Apenas uma matrícula ativa incompatível com outra matrícula ativa deverá ser permitida conforme as regras de progressão e transferência que serão definidas no documento de regras de negócio.
+Deverá existir no máximo uma matrícula por aluno, instituição e ano letivo, independentemente da situação. Uma eventual continuidade no mesmo ano deverá manter o mesmo registro e preservar o histórico das mudanças de situação. A rematrícula em outro ano deverá criar um novo registro.
 
-Registros históricos não deverão ser apagados simplesmente porque o aluno mudou de turma.
+A turma pode ainda não estar definida. As mudanças de turma deverão ser registradas em ClassEnrollment, sem substituir os vínculos anteriores.
 
-9.2. TeachingAssignment
+9.2. ClassEnrollment
+
+Representa o vínculo de uma matrícula com uma turma durante um intervalo de tempo.
+
+Campos:
+
+* id
+* school_id
+* enrollment_id
+* class_id
+* start_date
+* end_date (opcional)
+* created_at
+* updated_at
+
+A turma e a matrícula deverão pertencer à mesma instituição e ao mesmo ano letivo. Os intervalos de turmas de uma mesma matrícula não poderão se sobrepor. A mudança de turma encerra o vínculo anterior e cria outro, preservando o histórico; não altera registros acadêmicos anteriores.
+
+A integridade dos relacionamentos e a ausência de sobreposição deverão ser garantidas também diante de operações simultâneas, usando restrições e transações adequadas no banco.
+
+9.3. TeachingAssignment
 
 Representa a atribuição de um professor a uma turma e disciplina.
 
@@ -573,6 +598,8 @@ Campos:
 * school_id
 * assessment_id
 * student_id
+* enrollment_id
+* class_enrollment_id
 * score
 * comments
 * created_by
@@ -582,11 +609,18 @@ Campos:
 
 A nota deverá respeitar o valor máximo da avaliação e as regras de arredondamento definidas pela instituição.
 
+A matrícula, o vínculo com a turma, o aluno e a avaliação deverão pertencer ao mesmo contexto institucional e acadêmico. A nota deverá permanecer vinculada ao contexto em que foi registrada, mesmo após mudança de turma ou ano letivo.
+
 Alterações relevantes deverão ser registradas na auditoria.
 
 O sistema deverá manter a identificação de quem criou ou alterou a nota.
 
 A estrutura de histórico de notas deverá permitir recuperar alterações anteriores sem depender apenas do valor atual.
+
+10.4. Frequência
+
+AttendanceRecord deverá estar vinculado à matrícula e ao respectivo ClassEnrollment, além do registro de aula ou frequência. Os vínculos deverão pertencer à mesma instituição e ao contexto acadêmico correspondente. Mudanças posteriores de turma não deverão alterar o contexto dos registros anteriores.
+
 11. ATIVIDADES
 
 11.1. Activity
@@ -789,13 +823,15 @@ A estrutura conceitual deverá respeitar os seguintes relacionamentos:
 * School possui vários AcademicYears.
 * AcademicYear possui várias Classes.
 * GradeLevel possui várias Classes.
-* Class possui vários Enrollments.
+* Enrollment possui vários ClassEnrollments históricos.
+* Class possui vários ClassEnrollments.
 * Student pode possuir várias Enrollments históricas.
 * Teacher possui várias TeachingAssignments.
 * Subject possui várias TeachingAssignments.
 * TeachingAssignment possui várias Assessments.
 * Assessment possui várias Grades.
-* Student possui várias Grades.
+* Student e Enrollment possuem várias Grades.
+* ClassEnrollment possui várias Grades e AttendanceRecords.
 * Class possui vários registros de Attendance.
 * Attendance possui vários AttendanceRecords.
 * TeachingAssignment possui várias Activities.
@@ -946,6 +982,7 @@ Etapa 2 — Estrutura escolar
 * Class.
 * Subject.
 * Enrollment.
+* ClassEnrollment.
 * TeachingAssignment.
 
 Etapa 3 — Gestão acadêmica
@@ -975,10 +1012,10 @@ Antes de considerar o modelo pronto para produção, deverão ser realizados tes
 
 1. Uma escola não consegue relacionar seus registros a alunos ou turmas de outra escola.
 2. Um usuário pode possuir vínculos com instituições diferentes sem misturar permissões.
-3. Uma matrícula mantém integridade entre aluno, turma e ano letivo.
+3. Uma matrícula é única por aluno, escola e ano letivo, e seus vínculos de turma mantêm integridade e histórico sem sobreposição.
 4. Um professor só pode receber atribuições válidas dentro de sua instituição.
-5. Uma nota está associada a uma avaliação e a um aluno autorizado.
-6. Uma frequência não permite duplicidade indevida.
+5. Uma nota está associada à matrícula, ao vínculo de turma, à avaliação e ao aluno autorizado, preservando seu contexto após uma transferência.
+6. Uma frequência está associada à matrícula e ao vínculo de turma correspondentes, sem duplicidade indevida e sem perda do contexto histórico.
 7. Um responsável não consegue ser vinculado a alunos de outra instituição sem um vínculo institucional válido.
 8. A auditoria registra operações relevantes.
 9. As restrições do banco impedem relacionamentos inconsistentes.

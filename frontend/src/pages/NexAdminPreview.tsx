@@ -3,7 +3,7 @@ import { PreviewSwitcher } from './PreviewSwitcher'
 import './NexAdminPreview.css'
 import './PortalPreview.css'
 
-export function NexAdminPreview() {
+export function NexAdminPreview({ authenticated = false, onLogout }: { authenticated?: boolean; onLogout?: () => void } = {}) {
   const [showForm, setShowForm] = useState(false)
 
   return (
@@ -38,13 +38,15 @@ export function NexAdminPreview() {
         <header className="admin-header">
           <div className="admin-mobile-brand">NEXVG <span>Educa</span></div>
           <span className="admin-header-label">ADMINISTRAÇÃO NEXVG</span>
-          <PreviewSwitcher current="adminnex" />
+          {authenticated ? <button type="button" className="admin-secondary-button" onClick={onLogout}>Sair</button> : <PreviewSwitcher current="adminnex" />}
         </header>
 
         <div className="admin-content">
           <div className="admin-notice" role="status">
             <span aria-hidden="true">ⓘ</span>
-            <p><strong>Pré-visualização pública.</strong> Ainda não há autenticação nem cadastro de escolas. Não insira dados reais.</p>
+            <p>{authenticated
+              ? <><strong>Ambiente de desenvolvimento.</strong> O cadastro de escolas ainda não está disponível. Não insira dados reais.</>
+              : <><strong>Pré-visualização pública.</strong> Este painel demonstrativo não exige autenticação nem permite cadastrar escolas. Não insira dados reais.</>}</p>
           </div>
 
           <section className="admin-welcome">

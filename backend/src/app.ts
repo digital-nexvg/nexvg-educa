@@ -1,6 +1,7 @@
 import express from 'express'
 import type { ErrorRequestHandler } from 'express'
 import { checkDatabase } from './database.ts'
+import { createAuthRouter } from './auth.ts'
 
 export function createApp(checkConnection: () => Promise<void> = checkDatabase) {
   const app = express()
@@ -21,11 +22,18 @@ export function createApp(checkConnection: () => Promise<void> = checkDatabase) 
     }
   })
 
+  app.use('/api/v1/admin/auth', createAuthRouter())
+
   app.use((_request, response) => {
     response.status(404).json({ error: 'Rota não encontrada.' })
   })
 
   const errorHandler: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
+    if (typeof error === 'object' && error !== null && 'type' in error &&
+        (error.type === 'entity.parse.failed' || error.type === 'entity.too.large')) {
+      response.status(error.type === 'entity.too.large' ? 413 : 400).json({ error: 'Requisição inválida.' })
+      return
+    }
     console.error('Erro interno na API:', error instanceof Error ? error.name : 'erro desconhecido')
     response.status(500).json({ error: 'Erro interno do servidor.' })
   }

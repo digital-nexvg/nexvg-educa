@@ -1,0 +1,87 @@
+import { stdin, stdout } from 'node:process'
+import { createInterface, emitKeypressEvents } from 'node:readline'
+import { hash, argon2id } from 'argon2'
+import { getDatabase } from './database.ts'
+
+class ProvisionError extends Error {}
+let database: ReturnType<typeof getDatabase> | undefined
+
+async function ask(question: string): Promise<string> {
+  const prompt = createInterface({ input: stdin, output: stdout })
+  return new Promise((resolve) => prompt.question(question, (value) => {
+    prompt.close()
+    resolve(value)
+  }))
+}
+
+async function askSecret(question: string): Promise<string> {
+  stdout.write(question)
+  emitKeypressEvents(stdin)
+  stdin.setRawMode(true)
+  stdin.resume()
+  return new Promise((resolve, reject) => {
+    let value = ''
+    const cleanup = () => {
+      stdin.off('keypress', onKey)
+      stdin.setRawMode(false)
+      stdout.write('\n')
+    }
+    const onKey = (text: string, key: { name?: string; ctrl?: boolean }) => {
+      if (key.ctrl && key.name === 'c') {
+        cleanup()
+        reject(new ProvisionError('Operação cancelada.'))
+      } else if (key.name === 'return' || key.name === 'enter') {
+        cleanup()
+        resolve(value)
+      } else if (key.name === 'backspace') {
+        value = Array.from(value).slice(0, -1).join('')
+      } else if (!key.ctrl && text && !text.startsWith('\u001b')) {
+        value += text
+      }
+    }
+    stdin.on('keypress', onKey)
+  })
+}
+
+async function provision(): Promise<void> {
+  if (!stdin.isTTY || !stdout.isTTY) throw new ProvisionError('É necessário um terminal interativo.')
+  if (process.env.RAILWAY_ENVIRONMENT_NAME && process.env.RAILWAY_ENVIRONMENT_NAME !== 'development') {
+    throw new ProvisionError('Este comando está limitado ao ambiente de desenvolvimento.')
+  }
+  const username = (await ask('Usuário: ')).trim().toLowerCase()
+  const name = (await ask('Nome: ')).trim()
+  const email = (await ask('E-mail: ')).trim().toLowerCase()
+  if (!/^[a-z0-9._-]{3,64}$/.test(username) || !name || name.length > 200 ||
+      email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new ProvisionError('Identificação inválida.')
+  }
+  const password = await askSecret('Nova senha (mínimo 14 caracteres, não aparece na tela): ')
+  const confirmation = await askSecret('Confirme a senha: ')
+  if (password.length < 14 || password.length > 256 || password !== confirmation) {
+    throw new ProvisionError('As senhas não coincidem ou não atendem ao comprimento exigido.')
+  }
+  const passwordHash = await hash(password, { type: argon2id })
+  database = getDatabase()
+  await database.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT pg_advisory_xact_lock(705316209)::text AS locked`
+    if (await transaction.userGlobalRole.count({ where: { role: 'SUPER_ADMIN' } })) {
+      throw new ProvisionError('Já existe um administrador global. Nenhuma conta foi criada.')
+    }
+    await transaction.user.create({
+      data: {
+        username, name, email, passwordHash, status: 'ACTIVE',
+        globalRoles: { create: { role: 'SUPER_ADMIN' } },
+      },
+    })
+  })
+  console.log('Administrador criado.')
+}
+
+try {
+  await provision()
+} catch (error: unknown) {
+  console.error(error instanceof ProvisionError ? error.message : 'Falha ao criar administrador.')
+  process.exitCode = 1
+} finally {
+  if (database) await database.$disconnect()
+}

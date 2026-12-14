@@ -426,9 +426,7 @@ Um professor poderá atuar em duas escolas diferentes, com permissões independe
 
 A autenticação deverá utilizar uma estratégia segura de sessão.
 
-O superadministrador NEXVG poderá utilizar um nome de usuário no login, além de
-manter o e-mail na identidade global. As regras desse identificador e seu
-provisionamento seguro serão definidos antes da implementação da autenticação.
+Os administradores NEXVG e escolares poderão utilizar nome de usuário único na plataforma, além de manter o e-mail na identidade global. No acesso inicial de desenvolvimento do superadministrador, o nome é normalizado em minúsculas e o provisionamento é realizado por terminal interativo.
 
 Preferencialmente:
 

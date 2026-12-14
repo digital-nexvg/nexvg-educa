@@ -1,11 +1,11 @@
 # Backend NEXVG Educação
 
 Fundação inicial em Node.js, Express, TypeScript e Prisma. Requer Node.js 24.
-O schema Prisma contém os modelos iniciais `School`, `User` e `Membership`,
-incluindo vínculos e restrições de unicidade. Uma migração inicial foi gerada
-para um banco vazio, mas ainda não foi aplicada nem testada. O backend usa
-`DATABASE_URL` para conectar ao PostgreSQL na inicialização. Ainda não há
-autenticação, autorização ou cadastro de escolas.
+O schema Prisma contém modelos iniciais de identidade, vínculo, sessão e papel
+global. A migração inicial foi gerada para um banco vazio. O backend usa
+`DATABASE_URL` para conectar ao PostgreSQL na inicialização. O acesso do
+administrador global está em desenvolvimento; cadastro de escolas ainda não
+foi implementado.
 Os modelos não implementam isolamento de dados por si só e não devem ser usados
 com dados reais antes da implementação e validação dessas proteções.
 
@@ -28,15 +28,22 @@ As variáveis são lidas do ambiente do processo; `.env.example` documenta seus
 nomes, mas os comandos ainda não carregam um arquivo `.env` automaticamente.
 Não registre credenciais no código nem as compartilhe na conversa.
 
-O cliente Prisma é gerado automaticamente antes do build. A conexão e as
-migrações precisam ser verificadas no PostgreSQL de desenvolvimento.
-A migração inicial ainda precisa ser testada em um banco de desenvolvimento vazio.
-O schema inicial usa identificadores CUID, mas o modelo de dados documenta UUID.
-Essa divergência precisa ser resolvida antes de aplicar a migração.
-Os nomes de usuário dos administradores serão únicos na plataforma. A
-normalização de identificadores ainda não foi implementada, e as restrições de
-unicidade atuais diferenciam maiúsculas de minúsculas. A autenticação e o
-provisionamento inicial seguro também não foram implementados.
+O cliente Prisma é gerado automaticamente antes do build. A migração inicial
+usa UUID e deve ser aplicada somente em banco de desenvolvimento vazio após
+verificação. Não altere uma migração que já tenha sido aplicada.
+
+## Acesso administrativo em desenvolvimento
+
+Configure `APP_ORIGIN` com a origem HTTPS exata do frontend de desenvolvimento.
+As rotas `POST /api/v1/admin/auth/login`, `GET /api/v1/admin/auth/session` e
+`POST /api/v1/admin/auth/logout` usam sessão de até oito horas, cookie HttpOnly
+e verificação do papel global. O login normaliza o usuário em minúsculas.
+Depois de aplicar a migração e executar o build, `npm run admin:provision`
+cria o primeiro superadministrador em um terminal interativo. O comando pede
+nome, usuário, e-mail e senha sem exibir a senha, e recusa criar outro
+superadministrador. Não forneça a senha pela linha de comando ou pelo chat.
+Não há ainda recuperação nem alteração de senha, nem auditoria completa.
+Essas rotas e o provisionamento exigem revisão e testes antes de produção.
 
 O `npm audit` identificou três alertas de severidade alta na cadeia de
 desenvolvimento do Prisma (`effect` via `@prisma/config`). A correção oferecida

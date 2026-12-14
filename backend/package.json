@@ -11,12 +11,14 @@
     "prebuild": "prisma generate",
     "build": "tsc",
     "start": "node dist/server.js",
+    "admin:provision": "node dist/provision-admin.js",
     "test": "npm run build && node --test",
     "prisma:validate": "prisma validate"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "argon2": "0.44.0",
     "express": "^5.3.0",
     "pg": "^8.23.1"
   },

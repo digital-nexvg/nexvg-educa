@@ -59,7 +59,8 @@ src/
 - **Administração NEXVG** (`/login/adminnex`)
   - Interface para administração da plataforma
 
-As páginas são demonstrações visuais: autenticação e autorização ainda não foram implementadas.
+Nesta branch, o login NEXVG está em implementação para desenvolvimento;
+os demais logins continuam demonstrações visuais sem autenticação.
 Nos portais de aluno, professor e responsável, o formulário solicita o código da escola
 (identificador de acesso ou slug). O código ainda não é verificado nem vincula usuários;
 a validação do vínculo e das permissões deverá ocorrer no backend.
@@ -117,6 +118,11 @@ npm run preview
 Na Vercel, configure `frontend` como diretório raiz do projeto. O arquivo
 `vercel.json` encaminha as rotas do React para `index.html`, permitindo abrir
 links diretamente e atualizar a página.
+
+Na branch de desenvolvimento, `/api` é encaminhado ao backend de desenvolvimento
+no Railway. Essa configuração não deve ser promovida para produção. Para testes
+com o servidor Vite, `DEV_API_TARGET` pode apontar para esse backend; a origem do
+frontend deve corresponder a `APP_ORIGIN` no backend.
 
 ### Linting
 ```bash

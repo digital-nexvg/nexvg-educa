@@ -1,8 +1,10 @@
 import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Input } from '../Input'
 
 interface LoginFormProps {
   requireSchoolIdentifier?: boolean
+  adminLogin?: boolean
 }
 
 const SchoolIcon = () => (
@@ -33,23 +35,54 @@ const EyeIcon = ({ visible }: { visible: boolean }) => (
   </svg>
 )
 
-export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = false }) => {
+export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = false, adminLogin = false }) => {
+  const navigate = useNavigate()
   const [schoolIdentifier, setSchoolIdentifier] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<{ schoolIdentifier?: string; email?: string; password?: string }>({})
   const [notice, setNotice] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     const errors: { schoolIdentifier?: string; email?: string; password?: string } = {}
     if (requireSchoolIdentifier && !schoolIdentifier.trim()) errors.schoolIdentifier = 'Informe o código da escola.'
-    if (!email.trim()) errors.email = 'Informe seu e-mail.'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Informe um e-mail válido.'
+    if (!email.trim()) errors.email = adminLogin ? 'Informe seu usuário.' : 'Informe seu e-mail.'
+    else if (adminLogin && !/^[a-z0-9._-]{3,64}$/i.test(email.trim())) errors.email = 'Informe um usuário válido.'
+    else if (!adminLogin && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Informe um e-mail válido.'
     if (!password) errors.password = 'Informe sua senha.'
     setFieldErrors(errors)
-    setNotice(Object.keys(errors).length ? '' : 'A autenticação ainda não está disponível nesta demonstração.')
+    setNotice('')
+    if (Object.keys(errors).length) return
+    if (!adminLogin) {
+      setNotice('A autenticação ainda não está disponível nesta demonstração.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const response = await fetch('/api/v1/admin/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ username: email.trim(), password }),
+      })
+      if (response.status === 204) {
+        navigate('/painel/adminnex', { replace: true })
+      } else if (response.status === 401) {
+        setNotice('Usuário ou senha inválidos.')
+      } else if (response.status === 429) {
+        setNotice('Muitas tentativas. Tente novamente mais tarde.')
+      } else {
+        setNotice('Não foi possível acessar. Tente novamente mais tarde.')
+      }
+    } catch {
+      setNotice('Não foi possível conectar ao servidor.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -75,8 +108,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
       )}
       <Input
         id="email"
-        type="email"
-        label="E-mail"
+        type={adminLogin ? 'text' : 'email'}
+        label={adminLogin ? 'Usuário' : 'E-mail'}
         autoComplete="username"
         value={email}
         onChange={(event) => {
@@ -85,7 +118,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
           setNotice('')
         }}
         error={fieldErrors.email}
-        placeholder="seuemail@exemplo.com"
+        placeholder={adminLogin ? 'Seu usuário' : 'seuemail@exemplo.com'}
         icon={<EmailIcon />}
       />
       <Input
@@ -112,8 +145,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
         </button>
       </div>
       {notice && <p className="login-notice" role="status">{notice}</p>}
-      <button type="submit" className="login-submit">
-        Entrar <span aria-hidden="true">→</span>
+      <button type="submit" className="login-submit" disabled={submitting}>
+        {submitting ? 'Entrando...' : 'Entrar'} <span aria-hidden="true">→</span>
       </button>
     </form>
   )
