@@ -46,8 +46,10 @@ nome, usuário, e-mail e senha de pelo menos oito caracteres sem exibi-la, e rec
 superadministrador. Não forneça a senha pela linha de comando ou pelo chat.
 Após um login bem-sucedido, o contador de tentativas da conta é reiniciado;
 os limites continuam aplicáveis a tentativas inválidas e ao tráfego global.
-Os perfis de secretaria, coordenador, aluno e responsável ainda não possuem
-autenticação implementada. O acesso de professor está em desenvolvimento.
+Os perfis de secretaria e coordenador ainda não possuem autenticação própria.
+Novos alunos e responsáveis recebem contas distintas e senhas temporárias
+individuais; a escola valida o vínculo e entrega as senhas por canal seguro.
+Cadastros anteriores não recebem contas automaticamente.
 
 O acesso inicial do administrador escolar utiliza vínculo institucional,
 senha provisória com validade de 48 horas e troca obrigatória no primeiro
