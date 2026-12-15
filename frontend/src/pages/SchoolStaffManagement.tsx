@@ -1,28 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import { hasName, isClass, load } from './school-data'
+import type { SchoolClass } from './school-data'
 
-type SchoolClass = { id: string; name: string; gradeLevel: { name: string }; academicYear: { name: string } }
 type Teacher = { id: string; subject: { name: string }; membership: { user: { name: string } } }
-
-function hasName(value: unknown): value is { name: string } {
-  return typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string'
-}
-
-function isClass(value: unknown): value is SchoolClass {
-  return hasName(value) && 'id' in value && typeof value.id === 'string' &&
-    'gradeLevel' in value && hasName(value.gradeLevel) && 'academicYear' in value && hasName(value.academicYear)
-}
 
 function isTeacher(value: unknown): value is Teacher {
   if (typeof value !== 'object' || value === null || !('id' in value) || typeof value.id !== 'string' ||
       !('subject' in value) || !hasName(value.subject) || !('membership' in value) ||
       typeof value.membership !== 'object' || value.membership === null || !('user' in value.membership)) return false
   return hasName(value.membership.user)
-}
-
-async function load(path: string): Promise<unknown> {
-  const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store' })
-  if (!response.ok) throw new Error('Não foi possível carregar os dados. Verifique sua sessão.')
-  return response.json()
 }
 
 export function SchoolStaffManagement({ section }: { section: 'turmas' | 'equipe' }) {

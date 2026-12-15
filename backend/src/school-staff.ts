@@ -5,6 +5,7 @@ import type { DatabaseProvider } from './auth.ts'
 import { originAllowed } from './auth.ts'
 import { schoolSession } from './school-auth.ts'
 import { isValidPasswordLength } from './password-policy.ts'
+import { createSchoolStudentsRouter } from './school-students.ts'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -59,10 +60,13 @@ export function createSchoolStaffRouter(database: DatabaseProvider = getDatabase
       await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`
       const teachers = await transaction.teacher.count({ where: { schoolId } })
       const classes = await transaction.schoolClass.count({ where: { schoolId } })
-      return { teachers, classes }
+      const students = await transaction.student.count({ where: { schoolId } })
+      return { students, teachers, classes }
     })
     response.json(totals)
   })
+
+  router.use('/students', createSchoolStudentsRouter(database))
 
   router.get('/classes', async (_request, response) => {
     const schoolId: string = response.locals.schoolId

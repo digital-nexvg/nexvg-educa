@@ -312,6 +312,14 @@ O número de matrícula deverá seguir uma regra de unicidade dentro da institui
 
 Dados pessoais adicionais deverão ser incluídos somente quando necessários.
 
+Na implementação inicial, o cadastro também contém CPF opcional, sexo, endereço,
+contato do responsável, turno e indicadores de entrega de três documentos.
+O número de matrícula é gerado automaticamente e é único por escola. Não há
+conta de aluno, anexos ou dados de saúde nesta etapa. A turma é opcional; quando
+selecionada, cria-se a matrícula e o vínculo de turma correspondentes. A mudança
+de uma turma já vinculada permanece indisponível até a implementação do processo
+de transferência com histórico.
+
 7.2. Teacher
 
 Representa um professor vinculado à escola.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PreviewSwitcher } from './PreviewSwitcher'
 import { SchoolStaffManagement } from './SchoolStaffManagement'
+import { SchoolStudentManagement } from './SchoolStudentManagement'
 import { TeacherClasses } from './TeacherClasses'
 import './NexAdminPreview.css'
 import './PortalPreview.css'
@@ -91,7 +92,7 @@ type PortalProps =
 type SchoolMetrics =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'loaded'; teachers: number; classes: number }
+  | { kind: 'loaded'; students: number; teachers: number; classes: number }
 
 function SchoolDashboardMetrics() {
   const [metrics, setMetrics] = useState<SchoolMetrics>({ kind: 'loading' })
@@ -102,18 +103,19 @@ function SchoolDashboardMetrics() {
       .then(async (response) => {
         if (!response.ok) throw new Error('Não foi possível carregar os indicadores.')
         const data: unknown = await response.json()
-        if (typeof data !== 'object' || data === null || !('teachers' in data) || !('classes' in data) ||
+        if (typeof data !== 'object' || data === null || !('students' in data) || !('teachers' in data) || !('classes' in data) ||
+            typeof data.students !== 'number' || !Number.isSafeInteger(data.students) || data.students < 0 ||
             typeof data.teachers !== 'number' || !Number.isSafeInteger(data.teachers) || data.teachers < 0 ||
             typeof data.classes !== 'number' || !Number.isSafeInteger(data.classes) || data.classes < 0) {
           throw new Error('Resposta inválida ao carregar indicadores.')
         }
-        setMetrics({ kind: 'loaded', teachers: data.teachers, classes: data.classes })
+        setMetrics({ kind: 'loaded', students: data.students, teachers: data.teachers, classes: data.classes })
       })
       .catch(() => { if (!controller.signal.aborted) setMetrics({ kind: 'error' }) })
     return () => controller.abort()
   }, [])
 
-  const values = metrics.kind === 'loaded' ? [null, metrics.teachers, metrics.classes] : [null, null, null]
+  const values = metrics.kind === 'loaded' ? [metrics.students, metrics.teachers, metrics.classes] : [null, null, null]
   return (
     <>
       {metrics.kind === 'error' && <p role="alert">Não foi possível carregar os indicadores. Recarregue a página.</p>}
@@ -125,7 +127,7 @@ function SchoolDashboardMetrics() {
               <span className={`admin-metric-icon${index === 1 ? ' admin-metric-icon--green' : index === 2 ? ' admin-metric-icon--purple' : ''}`} aria-hidden="true">▦</span>
             </div>
             <strong>{values[index] ?? '—'}</strong>
-            <p>{index === 0 ? 'Cadastro ainda não disponível' : metrics.kind === 'loading' ? 'Carregando...' : metrics.kind === 'error' ? 'Não disponível' : 'Cadastrados na escola'}</p>
+            <p>{metrics.kind === 'loading' ? 'Carregando...' : metrics.kind === 'error' ? 'Não disponível' : 'Cadastrados na escola'}</p>
           </article>
         ))}
       </section>
@@ -203,7 +205,7 @@ export function PortalPreview({ profile, schoolName, onLogout, busy, error }: Po
               <p>{selected ? selected.description : config.description}</p>
               {authenticated && <p>Instituição: {schoolName}</p>}
             </div>
-            {selected?.action && !(authenticated && profile === 'admin' && (selected.id === 'turmas' || selected.id === 'equipe')) && <button type="button" className="admin-primary-button" disabled>{selected.action}</button>}
+            {selected?.action && !(authenticated && profile === 'admin' && (selected.id === 'turmas' || selected.id === 'equipe' || selected.id === 'alunos')) && <button type="button" className="admin-primary-button" disabled>{selected.action}</button>}
           </section>
 
           {!selected ? (
@@ -232,6 +234,8 @@ export function PortalPreview({ profile, schoolName, onLogout, busy, error }: Po
                 </div>
               </section>
             </>
+          ) : authenticated && profile === 'admin' && selected.id === 'alunos' ? (
+            <SchoolStudentManagement />
           ) : authenticated && profile === 'admin' && (selected.id === 'turmas' || selected.id === 'equipe') ? (
             <SchoolStaffManagement key={selected.id} section={selected.id} />
           ) : authenticated && profile === 'professor' && selected.id === 'turmas' ? (

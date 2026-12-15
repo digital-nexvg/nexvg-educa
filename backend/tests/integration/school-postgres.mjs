@@ -176,8 +176,8 @@ try {
     assert.equal(response.status, 200)
     return response.json()
   }
-  assert.deepEqual(await dashboard(alphaCookie), { teachers: 0, classes: 0 })
-  assert.deepEqual(await dashboard(betaCookie), { teachers: 0, classes: 0 })
+  assert.deepEqual(await dashboard(alphaCookie), { students: 0, teachers: 0, classes: 0 })
+  assert.deepEqual(await dashboard(betaCookie), { students: 0, teachers: 0, classes: 0 })
   const classBody = { grade: 'Synthetic grade', year: '2026', startDate: '2026-01-01', endDate: '2026-12-31' }
   const makeClass = async (name, adminCookie) => {
     const response = await request('/school/classes', 'POST', { ...classBody, name }, adminCookie)
@@ -187,6 +187,24 @@ try {
   const alphaClass = await makeClass('Synthetic assigned', alphaCookie)
   await makeClass('Synthetic unassigned', alphaCookie)
   const betaClass = await makeClass('Synthetic beta', betaCookie)
+  const studentBody = {
+    fullName: 'Synthetic Student', birthDate: '2015-01-01', cpf: '', sex: '', address: 'Synthetic address',
+    guardianContact: 'Synthetic contact', shift: 'MANHA', classId: betaClass,
+    birthCertificate: true, addressProof: false, guardianIdentity: true,
+  }
+  assert.equal((await request('/school/students', 'POST', studentBody, alphaCookie)).status, 400)
+  const createdStudent = await request('/school/students', 'POST', { ...studentBody, classId: '' }, alphaCookie)
+  assert.equal(createdStudent.status, 201)
+  const studentId = (await createdStudent.json()).id
+  assert.deepEqual(await dashboard(alphaCookie), { students: 1, teachers: 0, classes: 2 })
+  assert.deepEqual(await dashboard(betaCookie), { students: 0, teachers: 0, classes: 1 })
+  assert.equal((await (await request('/school/students', 'GET', undefined, betaCookie)).json()).students.length, 0)
+  assert.equal((await request(`/school/students/${studentId}`, 'PUT', { ...studentBody, classId: alphaClass }, betaCookie)).status, 404)
+  assert.equal((await request(`/school/students/${studentId}`, 'PUT', { ...studentBody, classId: alphaClass }, alphaCookie)).status, 200)
+  const listedStudent = (await (await request('/school/students', 'GET', undefined, alphaCookie)).json()).students[0]
+  assert.equal(listedStudent.enrollments[0].classEnrollments[0].class.id, alphaClass)
+  assert.equal(listedStudent.birthCertificate, true)
+  assert.equal((await request(`/school/students/${studentId}`, 'PUT', { ...studentBody, classId: betaClass }, alphaCookie)).status, 409)
   const teacherBody = {
     name: 'Synthetic Teacher', email: `${usernames[3]}@example.test`, contact: '123456789',
     subject: 'Synthetic subject', username: usernames[3], password, classIds: [betaClass],
@@ -195,8 +213,8 @@ try {
   const teacherResponse = await request('/school/teachers', 'POST', { ...teacherBody, classIds: [alphaClass] }, alphaCookie)
   assert.equal(teacherResponse.status, 201)
   const teacherId = (await teacherResponse.json()).id
-  assert.deepEqual(await dashboard(alphaCookie), { teachers: 1, classes: 2 })
-  assert.deepEqual(await dashboard(betaCookie), { teachers: 0, classes: 1 })
+  assert.deepEqual(await dashboard(alphaCookie), { students: 1, teachers: 1, classes: 2 })
+  assert.deepEqual(await dashboard(betaCookie), { students: 0, teachers: 0, classes: 1 })
   const betaTeachers = await request('/school/teachers', 'GET', undefined, betaCookie)
   assert.equal(betaTeachers.status, 200)
   assert.equal((await betaTeachers.json()).teachers.some((item) => item.id === teacherId), false)
@@ -271,6 +289,9 @@ try {
   for (const school of createdSchools) if (!schoolIds.includes(school.id)) schoolIds.push(school.id)
   if (schoolIds.length) {
     await db.auditLog.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.classEnrollment.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.enrollment.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.student.deleteMany({ where: { schoolId: { in: schoolIds } } })
     await db.teachingAssignment.deleteMany({ where: { schoolId: { in: schoolIds } } })
     await db.teacher.deleteMany({ where: { schoolId: { in: schoolIds } } })
     await db.schoolClass.deleteMany({ where: { schoolId: { in: schoolIds } } })

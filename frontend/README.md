@@ -61,8 +61,10 @@ src/
 
 Os logins NEXVG, do administrador escolar e do professor estão integrados ao
 backend. O primeiro acesso escolar e do professor exige troca da senha provisória.
-O painel escolar mostra os totais de professores e turmas cadastrados na escola;
-o total de alunos ainda não está disponível. O login de professor valida no backend
+O painel escolar permite cadastrar e editar alunos, marcar documentos entregues e
+vincular uma turma inicial, além de mostrar os totais de alunos, professores e turmas.
+Alterações de turma, dados de saúde e anexos ainda não estão disponíveis.
+O login de professor valida no backend
 o código da escola e o vínculo do usuário. Os logins de aluno e responsável
 continuam demonstrações visuais sem autenticação.
 
