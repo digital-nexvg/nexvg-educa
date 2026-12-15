@@ -29,6 +29,8 @@ export function createApp(checkConnection: () => Promise<void> = checkDatabase) 
   app.use('/api/v1/admin/schools', createSchoolsRouter())
   app.use('/api/v1/school/auth', createSchoolAuthRouter())
   app.use('/api/v1/teacher/auth', createSchoolAuthRouter(undefined, 'TEACHER'))
+  app.use('/api/v1/student/auth', createSchoolAuthRouter(undefined, 'STUDENT'))
+  app.use('/api/v1/guardian/auth', createSchoolAuthRouter(undefined, 'GUARDIAN'))
   app.use('/api/v1/teacher/classes', createTeacherClassesRouter())
   app.use('/api/v1/school', createSchoolStaffRouter())
 

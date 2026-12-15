@@ -7,6 +7,8 @@ interface LoginFormProps {
   adminLogin?: boolean
   schoolAdminLogin?: boolean
   teacherLogin?: boolean
+  studentLogin?: boolean
+  guardianLogin?: boolean
 }
 
 const SchoolIcon = () => (
@@ -37,8 +39,9 @@ const EyeIcon = ({ visible }: { visible: boolean }) => (
   </svg>
 )
 
-export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = false, adminLogin = false, schoolAdminLogin = false, teacherLogin = false }) => {
-  const usernameLogin = adminLogin || schoolAdminLogin || teacherLogin
+export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = false, adminLogin = false, schoolAdminLogin = false, teacherLogin = false, studentLogin = false, guardianLogin = false }) => {
+  const usernameLogin = adminLogin || schoolAdminLogin || teacherLogin || studentLogin
+  const integratedLogin = usernameLogin || guardianLogin
   const navigate = useNavigate()
   const [schoolIdentifier, setSchoolIdentifier] = useState('')
   const [email, setEmail] = useState('')
@@ -59,23 +62,23 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
     setFieldErrors(errors)
     setNotice('')
     if (Object.keys(errors).length) return
-    if (!usernameLogin) {
+    if (!integratedLogin) {
       setNotice('A autenticação ainda não está disponível nesta demonstração.')
       return
     }
 
     setSubmitting(true)
     try {
-      const response = await fetch(teacherLogin ? '/api/v1/teacher/auth/login' : schoolAdminLogin ? '/api/v1/school/auth/login' : '/api/v1/admin/auth/login', {
+      const response = await fetch(studentLogin ? '/api/v1/student/auth/login' : guardianLogin ? '/api/v1/guardian/auth/login' : teacherLogin ? '/api/v1/teacher/auth/login' : schoolAdminLogin ? '/api/v1/school/auth/login' : '/api/v1/admin/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ username: email.trim(), password, ...(teacherLogin ? { schoolIdentifier: schoolIdentifier.trim() } : {}) }),
+        body: JSON.stringify({ username: email.trim(), password, ...(teacherLogin || studentLogin || guardianLogin ? { schoolIdentifier: schoolIdentifier.trim() } : {}) }),
       })
       if (response.status === 204) {
-        navigate(teacherLogin ? '/painel/professor' : schoolAdminLogin ? '/painel/admin' : '/painel/adminnex', { replace: true })
+        navigate(studentLogin ? '/painel/alunos' : guardianLogin ? '/painel/responsavel' : teacherLogin ? '/painel/professor' : schoolAdminLogin ? '/painel/admin' : '/painel/adminnex', { replace: true })
       } else if (response.status === 401) {
-        setNotice(teacherLogin ? 'Credenciais inválidas ou acesso indisponível. Se a senha provisória expirou, contate sua escola.' : schoolAdminLogin ? 'Credenciais inválidas ou acesso indisponível. Se a senha provisória expirou, solicite outra à NEXVG.' : 'Usuário ou senha inválidos.')
+        setNotice(teacherLogin || studentLogin || guardianLogin ? 'Credenciais inválidas ou acesso indisponível. Se a senha provisória expirou, contate sua escola.' : schoolAdminLogin ? 'Credenciais inválidas ou acesso indisponível. Se a senha provisória expirou, solicite outra à NEXVG.' : 'Usuário ou senha inválidos.')
       } else if (response.status === 429) {
         setNotice('Muitas tentativas. Tente novamente mais tarde.')
       } else {
@@ -112,7 +115,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
       <Input
         id="email"
         type={usernameLogin ? 'text' : 'email'}
-        label={usernameLogin ? 'Usuário' : 'E-mail'}
+        label={studentLogin ? 'Matrícula' : usernameLogin ? 'Usuário' : 'E-mail'}
         autoComplete="username"
         value={email}
         onChange={(event) => {
@@ -121,7 +124,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
           setNotice('')
         }}
         error={fieldErrors.email}
-        placeholder={usernameLogin ? 'Seu usuário' : 'seuemail@exemplo.com'}
+        placeholder={studentLogin ? 'Sua matrícula' : usernameLogin ? 'Seu usuário' : 'seuemail@exemplo.com'}
         icon={<EmailIcon />}
       />
       <Input
@@ -143,7 +146,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ requireSchoolIdentifier = 
         onEndIconClick={() => setShowPassword((current) => !current)}
       />
       <div className="login-form-actions">
-        <button type="button" className="login-forgot" onClick={() => setNotice(teacherLogin ? 'Contate a administração da sua escola.' : schoolAdminLogin ? 'Solicite uma nova senha provisória à NEXVG.' : 'A recuperação de senha ainda não está disponível nesta demonstração.')}>
+        <button type="button" className="login-forgot" onClick={() => setNotice(teacherLogin || studentLogin || guardianLogin ? 'Contate a administração da sua escola.' : schoolAdminLogin ? 'Solicite uma nova senha provisória à NEXVG.' : 'A recuperação de senha ainda não está disponível nesta demonstração.')}>
           Esqueceu sua senha?
         </button>
       </div>

@@ -314,8 +314,9 @@ Dados pessoais adicionais deverão ser incluídos somente quando necessários.
 
 Na implementação inicial, o cadastro também contém CPF opcional, sexo, endereço,
 contato do responsável, turno e indicadores de entrega de três documentos.
-O número de matrícula é gerado automaticamente e é único por escola. Não há
-conta de aluno, anexos ou dados de saúde nesta etapa. A turma é opcional; quando
+O número de matrícula é gerado automaticamente e é único por escola. Novos
+cadastros criam uma conta de aluno; registros anteriores não recebem acesso
+automaticamente. Não há anexos ou dados de saúde nesta etapa. A turma é opcional; quando
 selecionada, cria-se a matrícula e o vínculo de turma correspondentes. A mudança
 de uma turma já vinculada permanece indisponível até a implementação do processo
 de transferência com histórico.
@@ -363,6 +364,9 @@ Campos:
 * updated_at
 
 O responsável deverá possuir uma conta de usuário para acessar o portal.
+Na implementação atual, os dados da conta e seu vínculo institucional são
+representados por User e Membership com o papel GUARDIAN, sem tabela Guardian
+separada. O e-mail identifica a conta do responsável.
 
 7.4. StudentGuardian
 
@@ -384,6 +388,11 @@ Campos:
 Um responsável poderá acompanhar mais de um aluno.
 
 Um aluno poderá possuir mais de um responsável.
+
+Na implementação inicial, StudentGuardian associa a matrícula institucional do
+responsável ao aluno da mesma escola, com vínculo ativo validado pela escola.
+O cadastro cria um vínculo por vez; é possível reutilizar uma conta de
+responsável ativa já vinculada à mesma escola.
 
 O vínculo deverá ser validado pela instituição antes de liberar o acesso às informações acadêmicas.
 

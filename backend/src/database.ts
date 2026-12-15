@@ -24,7 +24,7 @@ export async function checkDatabase(): Promise<void> {
       AND table_info.relrowsecurity AND table_info.relforcerowsecurity
       AND NOT pg_has_role(current_user, table_info.relowner, 'MEMBER')
       AND NOT EXISTS (
-        SELECT 1 FROM unnest(ARRAY['students', 'enrollments', 'class_enrollments', 'student_erasure_requests']) AS required(name)
+        SELECT 1 FROM unnest(ARRAY['students', 'enrollments', 'class_enrollments', 'student_erasure_requests', 'student_guardians']) AS required(name)
         LEFT JOIN pg_class AS protected_table ON protected_table.oid = to_regclass('public.' || required.name)
         WHERE protected_table.oid IS NULL OR NOT protected_table.relrowsecurity OR NOT protected_table.relforcerowsecurity
           OR pg_has_role(current_user, protected_table.relowner, 'MEMBER')

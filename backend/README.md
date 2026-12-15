@@ -46,8 +46,7 @@ nome, usuário, e-mail e senha de pelo menos oito caracteres sem exibi-la, e rec
 superadministrador. Não forneça a senha pela linha de comando ou pelo chat.
 Após um login bem-sucedido, o contador de tentativas da conta é reiniciado;
 os limites continuam aplicáveis a tentativas inválidas e ao tráfego global.
-Os perfis de secretaria, coordenador, aluno e responsável ainda não possuem
-autenticação implementada. O acesso de professor está em desenvolvimento.
+Os perfis de secretaria e coordenador ainda não possuem autenticação própria.
 
 O acesso inicial do administrador escolar utiliza vínculo institucional,
 senha provisória com validade de 48 horas e troca obrigatória no primeiro
@@ -75,6 +74,10 @@ somente a testes com dados fictícios; a exclusão definitiva, o registro local 
 exclusões e a reaplicação após restauração ainda não estão implementados.
 O aviso na interface não impede tecnicamente o cadastro de dados reais.
 As novas tabelas exigem RLS e permissões mínimas no papel restrito de cada ambiente.
+Novos alunos e responsáveis recebem contas distintas e senhas temporárias
+individuais; a escola valida o vínculo e entrega as senhas por canal seguro.
+Contas criadas anteriormente não são geradas automaticamente. A migração de
+acessos exige RLS e permissões mínimas para `student_guardians`.
 Professores recebem senha inicial válida por 48 horas, com troca no primeiro
 acesso. A escola pode reemitir a senha e encerrar as sessões anteriores quando
 o usuário não tiver outro perfil ou vínculo com outra escola. O cadastro inicial cria

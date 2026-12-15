@@ -87,7 +87,7 @@ const portals: Record<Profile, PortalConfig> = {
 
 type PortalProps =
   | { profile: Profile; schoolName?: never; onLogout?: never; busy?: never; error?: never }
-  | { profile: 'admin' | 'professor'; schoolName: string; onLogout: () => void; busy: boolean; error: string }
+  | { profile: Profile; schoolName: string; onLogout: () => void; busy: boolean; error: string }
 
 type SchoolMetrics =
   | { kind: 'loading' }
@@ -251,7 +251,7 @@ export function PortalPreview({ profile, schoolName, onLogout, busy, error }: Po
               </div>
             </section>
           )}
-          <footer className="admin-footer">© NEXVG Educação <span>•</span> {authenticated ? 'Administração escolar' : 'Pré-visualização'}</footer>
+          <footer className="admin-footer">© NEXVG Educação <span>•</span> {authenticated ? config.label : 'Pré-visualização'}</footer>
         </div>
       </main>
     </div>

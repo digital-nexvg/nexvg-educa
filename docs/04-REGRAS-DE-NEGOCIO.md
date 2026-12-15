@@ -560,6 +560,19 @@ As regras de atraso e aceitação de entregas devem ser configuráveis pela inst
 
 Um responsável deverá possuir cadastro próprio e vínculo formal com um ou mais alunos.
 
+Ao cadastrar um aluno, a escola informa nome e e-mail do responsável e confirma
+que validou sua identidade e vínculo. Uma conta de responsável já cadastrada na
+mesma escola pode ser reutilizada; e-mails de contas sem esse vínculo não são
+associados automaticamente. O aluno acessa usando sua matrícula e o responsável
+usa seu e-mail; ambos informam também o código da escola. Cadastros de alunos
+anteriores não recebem contas automaticamente.
+
+As senhas provisórias são individuais, geradas no navegador e mostradas uma vez
+à escola, que deve entregá-las por canais seguros. Expiram em 48 horas e exigem
+troca no primeiro acesso. A escola pode reemitir uma senha, encerrando as sessões
+do usuário, desde que a conta não possua outros papéis ou vínculos escolares.
+Ao registrar a saída, o acesso do aluno é desativado.
+
 12.2 Validação
 
 O vínculo entre responsável e aluno deverá ser validado pela instituição.
