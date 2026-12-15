@@ -251,7 +251,7 @@ export function PortalPreview({ profile, schoolName, onLogout, busy, error }: Po
               </div>
             </section>
           )}
-          <footer className="admin-footer">© NEXVG Educação <span>•</span> {authenticated ? 'Administração escolar' : 'Pré-visualização'}</footer>
+          <footer className="admin-footer">© NEXVG Educação <span>•</span> {authenticated ? config.label : 'Pré-visualização'}</footer>
         </div>
       </main>
     </div>
