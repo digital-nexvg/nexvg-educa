@@ -219,6 +219,20 @@ try {
   assert.equal(betaTeachers.status, 200)
   assert.equal((await betaTeachers.json()).teachers.some((item) => item.id === teacherId), false)
   const runtime = getDatabase()
+  const visibleStudents = (schoolId) => runtime.$transaction(async (transaction) => {
+    if (schoolId) await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`
+    return transaction.student.findMany({ where: { id: studentId } })
+  })
+  assert.equal((await visibleStudents()).length, 0)
+  assert.equal((await visibleStudents(schoolIds[0])).length, 1)
+  assert.equal((await visibleStudents(schoolIds[1])).length, 0)
+  await assert.rejects(runtime.$transaction(async (transaction) => {
+    await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolIds[0]}, true)`
+    await transaction.$executeRaw`
+      INSERT INTO "students" ("id", "school_id", "registration_number", "full_name", "birth_date", "updated_at")
+      VALUES (${randomUUID()}::uuid, ${schoolIds[1]}::uuid, 'synthetic', 'Synthetic', '2015-01-01', now())
+    `
+  }), (error) => error.meta?.driverAdapterError?.cause?.originalCode === '42501')
   const visibleSubjects = (schoolId) => runtime.$transaction(async (transaction) => {
     if (schoolId) await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`
     return transaction.subject.findMany({ where: { schoolId: { in: schoolIds } } })
