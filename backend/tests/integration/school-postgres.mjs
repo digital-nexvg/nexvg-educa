@@ -171,6 +171,13 @@ try {
   const betaChange = await request('/school/auth/change-password', 'POST', { password: permanentPassword }, betaCookie)
   assert.equal(betaChange.status, 204)
   betaCookie = cookie(betaChange)
+  const dashboard = async (session) => {
+    const response = await request('/school/dashboard', 'GET', undefined, session)
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  assert.deepEqual(await dashboard(alphaCookie), { teachers: 0, classes: 0 })
+  assert.deepEqual(await dashboard(betaCookie), { teachers: 0, classes: 0 })
   const classBody = { grade: 'Synthetic grade', year: '2026', startDate: '2026-01-01', endDate: '2026-12-31' }
   const makeClass = async (name, adminCookie) => {
     const response = await request('/school/classes', 'POST', { ...classBody, name }, adminCookie)
@@ -188,6 +195,8 @@ try {
   const teacherResponse = await request('/school/teachers', 'POST', { ...teacherBody, classIds: [alphaClass] }, alphaCookie)
   assert.equal(teacherResponse.status, 201)
   const teacherId = (await teacherResponse.json()).id
+  assert.deepEqual(await dashboard(alphaCookie), { teachers: 1, classes: 2 })
+  assert.deepEqual(await dashboard(betaCookie), { teachers: 0, classes: 1 })
   const betaTeachers = await request('/school/teachers', 'GET', undefined, betaCookie)
   assert.equal(betaTeachers.status, 200)
   assert.equal((await betaTeachers.json()).teachers.some((item) => item.id === teacherId), false)

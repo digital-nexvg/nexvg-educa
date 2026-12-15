@@ -30,6 +30,7 @@ const transaction = {
   schoolClass: {
     async count({ where }) {
       assert.equal(where.schoolId, alpha)
+      if (!where.id) return 3
       return where.id.in.filter((id) => id === alphaClass).length
     },
   },
@@ -41,6 +42,7 @@ const transaction = {
   session: { async updateMany({ where }) { assert.equal(where.userId, userId); revoked = true } },
   membership: { async create() { return { id: 'membership' } } },
   teacher: {
+    async count({ where }) { assert.equal(where.schoolId, alpha); return 2 },
     async create() { return { id: 'teacher' } },
     async findFirst({ where, select }) {
       assert.equal(where.schoolId, alpha)
@@ -104,6 +106,14 @@ const teacher = {
   name: 'Professor Fictício', email: 'teacher@example.test', contact: '123456789',
   subject: 'Matemática', username: 'teacher.test', password: 'synthetic-password',
 }
+
+test('indicadores exigem administrador autenticado e usam a escola da sessão', async () => {
+  assert.equal((await request('/school/dashboard', tokens.teacher)).status, 401)
+  assert.equal((await request('/school/dashboard', tokens.changing)).status, 403)
+  const response = await request('/school/dashboard', tokens.admin)
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { teachers: 2, classes: 3 })
+})
 
 test('impede cadastro por professor e antes da troca de senha', async () => {
   assert.equal((await request('/school/teachers', tokens.teacher, { ...teacher, classIds: [] })).status, 401)
