@@ -445,8 +445,9 @@ O administrador escolar será responsável pela avaliação de solicitações de
 exclusão. As cópias anteriores à exclusão permanecerão até a rotação, e as
 exclusões deverão ser reaplicadas após uma restauração.
 
-Os procedimentos de encerramento do vínculo, avaliação e execução da exclusão,
-registro das exclusões e reaplicação após restauração ainda não estão
+O registro da saída e dos pedidos para análise está implementado somente em
+desenvolvimento. A análise pela NEXVG, a exclusão definitiva, o registro local
+criptografado das exclusões e a reaplicação após restauração ainda não estão
 implementados. Até sua definição operacional e a validação das demais proteções,
 o cadastro de alunos deve ser testado somente em desenvolvimento com dados
 fictícios.
