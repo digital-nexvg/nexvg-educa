@@ -64,7 +64,8 @@ backend. O primeiro acesso escolar e do professor exige troca da senha provisór
 O painel escolar permite cadastrar e editar alunos, marcar documentos entregues e
 vincular uma turma inicial, além de mostrar os totais de alunos, professores e turmas.
 Alterações de turma, dados de saúde e anexos ainda não estão disponíveis.
-O cadastro de alunos está restrito ao desenvolvimento e a dados fictícios por enquanto.
+O cadastro de alunos destina-se somente a dados fictícios por enquanto; o aviso
+na interface não impede tecnicamente o cadastro de dados reais.
 As ações de saída e solicitação de exclusão não executam a exclusão definitiva.
 O login de professor valida no backend
 o código da escola e o vínculo do usuário. Os logins de aluno e responsável

@@ -449,8 +449,9 @@ O registro da saída e dos pedidos para análise está implementado somente em
 desenvolvimento. A análise pela NEXVG, a exclusão definitiva, o registro local
 criptografado das exclusões e a reaplicação após restauração ainda não estão
 implementados. Até sua definição operacional e a validação das demais proteções,
-o cadastro de alunos deve ser testado somente em desenvolvimento com dados
-fictícios.
+o cadastro de alunos deve ser usado exclusivamente para testes com dados
+fictícios, inclusive se disponibilizado no site oficial. O aviso na interface
+não impede tecnicamente a inserção de dados reais.
 
 12.3 Ambientes
 

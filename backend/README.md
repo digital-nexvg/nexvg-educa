@@ -72,8 +72,8 @@ escolas fictícias. As migrações e políticas também foram aplicadas em produ
 O cadastro escolar de alunos possui matrícula gerada automaticamente, turma opcional
 e marcação de documentos sem anexos. Dados de saúde e acesso de alunos não estão
 incluídos. O dashboard conta alunos, professores e turmas da escola autenticada.
-Essa funcionalidade de alunos está disponível apenas em desenvolvimento para testes
-com dados fictícios; a publicação em produção depende das políticas de proteção.
+Essa funcionalidade de alunos é destinada somente a testes com dados fictícios;
+o uso com dados reais depende da validação das proteções pendentes.
 Também é possível registrar saída e solicitações de exclusão para análise, sem
 excluir dados. A conferência pela NEXVG e a reaplicação após restauração ainda
 não foram implementadas.

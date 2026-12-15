@@ -123,6 +123,7 @@ export function SchoolStudentManagement() {
 
   const currentClass = editing?.enrollments.flatMap((item) => item.classEnrollments)[0]?.class
   return <section className="admin-card admin-school-form">
+    <p role="status"><strong>Ambiente de testes:</strong> use apenas dados fictícios de alunos. A exclusão definitiva ainda não está disponível.</p>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {loading ? <p role="status">Carregando...</p> : <>

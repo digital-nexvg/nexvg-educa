@@ -320,10 +320,11 @@ selecionada, cria-se a matrícula e o vínculo de turma correspondentes. A mudan
 de uma turma já vinculada permanece indisponível até a implementação do processo
 de transferência com histórico.
 
-Em desenvolvimento, a escola pode registrar a saída e solicitar a análise de
-exclusão. A saída encerra vínculos ativos sem apagar o histórico. Solicitações
-ficam pendentes e não executam a exclusão; a conferência pela NEXVG e a proteção
-da restauração permanecem pendentes.
+A escola pode registrar a saída e solicitar a análise de exclusão. A saída
+encerra vínculos ativos sem apagar o histórico. Solicitações ficam pendentes e
+não executam a exclusão; a conferência pela NEXVG e a proteção da restauração
+permanecem pendentes. A funcionalidade é destinada apenas a dados fictícios até
+a validação das proteções pendentes.
 
 7.2. Teacher
 
