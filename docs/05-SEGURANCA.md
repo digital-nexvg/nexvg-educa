@@ -427,6 +427,32 @@ O procedimento deverá documentar:
 * Como validar a integridade dos dados.
 * Como reduzir o tempo de indisponibilidade.
 
+12.2.1 Rotina inicial planejada
+
+O administrador NEXVG será responsável por realizar manualmente cópias locais
+criptografadas semanalmente, manter até 30 cópias e testar a restauração
+mensalmente em ambiente isolado. A chave e a senha devem permanecer protegidas e
+separadas da cópia. Uma rotina semanal pode resultar na perda de até uma semana
+de alterações, ou mais se uma cópia falhar ou não for realizada.
+
+Esta rotina ainda precisa ser implementada e verificada operacionalmente; uma
+cópia manual existente não equivale a backups periódicos. O limite de 30 cópias
+refere-se aos backups, não ao prazo de retenção dos cadastros escolares.
+
+O prazo informado para guarda de cadastros e históricos escolares é de 10 anos
+após a saída do aluno. A emissão do histórico ou a transferência não deve apagá-lo.
+O administrador escolar será responsável pela avaliação de solicitações de
+exclusão. As cópias anteriores à exclusão permanecerão até a rotação, e as
+exclusões deverão ser reaplicadas após uma restauração.
+
+O registro da saída e dos pedidos para análise está implementado somente em
+desenvolvimento. A análise pela NEXVG, a exclusão definitiva, o registro local
+criptografado das exclusões e a reaplicação após restauração ainda não estão
+implementados. Até sua definição operacional e a validação das demais proteções,
+o cadastro de alunos deve ser usado exclusivamente para testes com dados
+fictícios, inclusive se disponibilizado no site oficial. O aviso na interface
+não impede tecnicamente a inserção de dados reais.
+
 12.3 Ambientes
 
 Desenvolvimento, homologação e produção deverão permanecer separados.

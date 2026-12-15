@@ -53,6 +53,10 @@ model School {
   subjects Subject[]
   teachers Teacher[]
   teachingAssignments TeachingAssignment[]
+  students Student[]
+  enrollments Enrollment[]
+  classEnrollments ClassEnrollment[]
+  studentErasureRequests StudentErasureRequest[]
 
   @@map("schools")
 }
@@ -73,6 +77,7 @@ model User {
   sessions     Session[]
   auditLogs    AuditLog[]   @relation("AuditActor")
   auditTargets AuditLog[]   @relation("AuditTarget")
+  studentErasureRequests StudentErasureRequest[]
 
   @@map("users")
 }
@@ -133,11 +138,13 @@ model AuditLog {
   id        String   @id @default(uuid()) @db.Uuid
   actorId   String   @map("actor_id") @db.Uuid
   targetUserId String? @map("target_user_id") @db.Uuid
+  targetStudentId String? @map("target_student_id") @db.Uuid
   schoolId  String   @map("school_id") @db.Uuid
   event     String
   createdAt DateTime @default(now()) @map("created_at")
   actor     User     @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
   targetUser User?   @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+  targetStudent Student? @relation(fields: [targetStudentId, schoolId], references: [id, schoolId], onDelete: Restrict)
   school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
 
   @@index([schoolId, createdAt])
@@ -161,6 +168,7 @@ model AcademicYear {
   createdAt DateTime @default(now()) @map("created_at")
   school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   classes   SchoolClass[]
+  enrollments Enrollment[]
 
   @@unique([schoolId, name])
   @@unique([id, schoolId])
@@ -173,6 +181,7 @@ model GradeLevel {
   name     String
   school   School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   classes  SchoolClass[]
+  enrollments Enrollment[]
 
   @@unique([schoolId, name])
   @@unique([id, schoolId])
@@ -189,8 +198,10 @@ model SchoolClass {
   academicYear   AcademicYear @relation(fields: [academicYearId, schoolId], references: [id, schoolId], onDelete: Restrict)
   gradeLevel     GradeLevel @relation(fields: [gradeLevelId, schoolId], references: [id, schoolId], onDelete: Restrict)
   assignments    TeachingAssignment[]
+  classEnrollments ClassEnrollment[]
 
   @@unique([id, schoolId])
+  @@unique([id, schoolId, academicYearId])
   @@unique([schoolId, academicYearId, name])
   @@map("school_classes")
 }
@@ -237,4 +248,89 @@ model TeachingAssignment {
 
   @@unique([schoolId, teacherId, classId, subjectId])
   @@map("teaching_assignments")
+}
+
+model Student {
+  id                 String   @id @default(uuid()) @db.Uuid
+  schoolId           String   @map("school_id") @db.Uuid
+  registrationNumber String   @map("registration_number")
+  fullName           String   @map("full_name")
+  birthDate          DateTime @map("birth_date") @db.Date
+  cpf                String?
+  sex                String?
+  address            String?
+  guardianContact    String?  @map("guardian_contact")
+  shift              String?
+  departureDate      DateTime? @map("departure_date") @db.Date
+  birthCertificate   Boolean  @default(false) @map("birth_certificate")
+  addressProof       Boolean  @default(false) @map("address_proof")
+  guardianIdentity   Boolean  @default(false) @map("guardian_identity")
+  status             String   @default("ACTIVE")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  school             School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  enrollments        Enrollment[]
+  auditLogs          AuditLog[]
+  erasureRequests    StudentErasureRequest[]
+
+  @@unique([id, schoolId])
+  @@unique([schoolId, registrationNumber])
+  @@index([schoolId, fullName])
+  @@map("students")
+}
+
+model Enrollment {
+  id               String   @id @default(uuid()) @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  studentId        String   @map("student_id") @db.Uuid
+  academicYearId   String   @map("academic_year_id") @db.Uuid
+  gradeLevelId     String   @map("grade_level_id") @db.Uuid
+  enrollmentNumber String   @map("enrollment_number")
+  enrollmentDate   DateTime @default(now()) @map("enrollment_date") @db.Date
+  endDate          DateTime? @map("end_date") @db.Date
+  status           String   @default("ACTIVE")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+  school           School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student          Student @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  academicYear     AcademicYear @relation(fields: [academicYearId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  gradeLevel       GradeLevel @relation(fields: [gradeLevelId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  classEnrollments ClassEnrollment[]
+
+  @@unique([id, schoolId, academicYearId])
+  @@unique([schoolId, studentId, academicYearId])
+  @@map("enrollments")
+}
+
+model ClassEnrollment {
+  id             String @id @default(uuid()) @db.Uuid
+  schoolId       String @map("school_id") @db.Uuid
+  enrollmentId   String @map("enrollment_id") @db.Uuid
+  academicYearId String @map("academic_year_id") @db.Uuid
+  classId        String @map("class_id") @db.Uuid
+  startDate      DateTime @default(now()) @map("start_date") @db.Date
+  endDate        DateTime? @map("end_date") @db.Date
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  school         School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  enrollment     Enrollment @relation(fields: [enrollmentId, schoolId, academicYearId], references: [id, schoolId, academicYearId], onDelete: Restrict)
+  class          SchoolClass @relation(fields: [classId, schoolId, academicYearId], references: [id, schoolId, academicYearId], onDelete: Restrict)
+
+  @@index([schoolId, enrollmentId])
+  @@map("class_enrollments")
+}
+
+model StudentErasureRequest {
+  id         String   @id @default(uuid()) @db.Uuid
+  schoolId   String   @map("school_id") @db.Uuid
+  studentId  String   @map("student_id") @db.Uuid
+  requestedById String @map("requested_by_id") @db.Uuid
+  status     String   @default("PENDING")
+  createdAt  DateTime @default(now()) @map("created_at")
+  school     School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student    Student  @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  requestedBy User    @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+
+  @@index([schoolId, studentId])
+  @@map("student_erasure_requests")
 }

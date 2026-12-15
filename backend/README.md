@@ -69,8 +69,12 @@ Antes de aplicar esse código em outro ambiente, configure seu papel restrito e
 aplique a migração de RLS usando uma credencial administrativa separada.
 O cadastro de turmas e professores foi testado em desenvolvimento com duas
 escolas fictícias. As migrações e políticas também foram aplicadas em produção.
-O dashboard escolar consulta os totais de professores e turmas da escola
-autenticada. O total de alunos depende do cadastro de alunos, ainda indisponível.
+O dashboard escolar consulta os totais de alunos, professores e turmas da escola
+autenticada. O cadastro de alunos e as solicitações de exclusão são destinados
+somente a testes com dados fictícios; a exclusão definitiva, o registro local de
+exclusões e a reaplicação após restauração ainda não estão implementados.
+O aviso na interface não impede tecnicamente o cadastro de dados reais.
+As novas tabelas exigem RLS e permissões mínimas no papel restrito de cada ambiente.
 Professores recebem senha inicial válida por 48 horas, com troca no primeiro
 acesso. A escola pode reemitir a senha e encerrar as sessões anteriores quando
 o usuário não tiver outro perfil ou vínculo com outra escola. O cadastro inicial cria

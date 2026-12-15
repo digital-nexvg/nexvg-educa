@@ -33,6 +33,10 @@ const transaction = {
       if (!where.id) return 3
       return where.id.in.filter((id) => id === alphaClass).length
     },
+    async findFirst({ where }) {
+      assert.equal(where.schoolId, alpha)
+      return where.id === alphaClass ? { id: alphaClass, academicYearId: 'year', gradeLevelId: 'grade' } : null
+    },
   },
   subject: { async upsert() { return { id: 'subject' } } },
   user: {
@@ -63,6 +67,13 @@ const transaction = {
       return [{ id: 'assignment' }]
     },
   },
+  student: {
+    async count({ where }) { assert.equal(where.schoolId, alpha); return 1 },
+    async create({ data }) { assert.equal(data.schoolId, alpha); return { id: 'student', registrationNumber: data.registrationNumber } },
+    async findMany({ where }) { assert.equal(where.schoolId, alpha); return [] },
+  },
+  enrollment: { async create({ data }) { assert.equal(data.schoolId, alpha); return { id: 'enrollment' } } },
+  classEnrollment: { async create({ data }) { assert.equal(data.schoolId, alpha); assert.equal(data.classId, alphaClass) } },
   auditLog: { async create() {} },
 }
 const database = {
@@ -112,7 +123,22 @@ test('indicadores exigem administrador autenticado e usam a escola da sessão', 
   assert.equal((await request('/school/dashboard', tokens.changing)).status, 403)
   const response = await request('/school/dashboard', tokens.admin)
   assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), { teachers: 2, classes: 3 })
+  assert.deepEqual(await response.json(), { students: 1, teachers: 2, classes: 3 })
+})
+
+test('cadastro de aluno exige autorização e valida dados e turma da escola', async () => {
+  const student = {
+    fullName: 'Aluno Fictício', birthDate: '2015-01-01', cpf: '', sex: '', address: '',
+    guardianContact: '', shift: '', classId: alphaClass,
+    birthCertificate: false, addressProof: false, guardianIdentity: false,
+  }
+  assert.equal((await request('/school/students', tokens.teacher, student)).status, 401)
+  assert.equal((await request('/school/students', tokens.changing, student)).status, 403)
+  assert.equal((await request('/school/students', tokens.admin, { ...student, cpf: '11111111111' })).status, 400)
+  assert.equal((await request('/school/students', tokens.admin, { ...student, classId: betaClass })).status, 400)
+  const response = await request('/school/students', tokens.admin, student)
+  assert.equal(response.status, 201)
+  assert.match((await response.json()).registrationNumber, /^\d{12}$/)
 })
 
 test('impede cadastro por professor e antes da troca de senha', async () => {
