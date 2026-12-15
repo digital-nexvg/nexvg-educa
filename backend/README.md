@@ -67,9 +67,10 @@ da conexão da aplicação. Em desenvolvimento, as tabelas de turmas e professor
 também têm RLS; as demais proteções e a revisão de segurança permanecem pendentes.
 Antes de aplicar esse código em outro ambiente, configure seu papel restrito e
 aplique a migração de RLS usando uma credencial administrativa separada.
-O cadastro de turmas e professores está em desenvolvimento: a migração e as
-políticas das tabelas escolares foram aplicadas e testadas nesse ambiente,
-mas ainda não foram aplicadas em produção.
+O cadastro de turmas e professores foi testado em desenvolvimento com duas
+escolas fictícias. As migrações e políticas também foram aplicadas em produção.
+O dashboard escolar consulta os totais de professores e turmas da escola
+autenticada. O total de alunos depende do cadastro de alunos, ainda indisponível.
 Professores recebem senha inicial válida por 48 horas, com troca no primeiro
 acesso. A escola pode reemitir a senha e encerrar as sessões anteriores quando
 o usuário não tiver outro perfil ou vínculo com outra escola. O cadastro inicial cria

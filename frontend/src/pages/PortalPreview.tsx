@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PreviewSwitcher } from './PreviewSwitcher'
 import { SchoolStaffManagement } from './SchoolStaffManagement'
 import { TeacherClasses } from './TeacherClasses'
@@ -88,6 +88,51 @@ type PortalProps =
   | { profile: Profile; schoolName?: never; onLogout?: never; busy?: never; error?: never }
   | { profile: 'admin' | 'professor'; schoolName: string; onLogout: () => void; busy: boolean; error: string }
 
+type SchoolMetrics =
+  | { kind: 'loading' }
+  | { kind: 'error' }
+  | { kind: 'loaded'; teachers: number; classes: number }
+
+function SchoolDashboardMetrics() {
+  const [metrics, setMetrics] = useState<SchoolMetrics>({ kind: 'loading' })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/v1/school/dashboard', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Não foi possível carregar os indicadores.')
+        const data: unknown = await response.json()
+        if (typeof data !== 'object' || data === null || !('teachers' in data) || !('classes' in data) ||
+            typeof data.teachers !== 'number' || !Number.isSafeInteger(data.teachers) || data.teachers < 0 ||
+            typeof data.classes !== 'number' || !Number.isSafeInteger(data.classes) || data.classes < 0) {
+          throw new Error('Resposta inválida ao carregar indicadores.')
+        }
+        setMetrics({ kind: 'loaded', teachers: data.teachers, classes: data.classes })
+      })
+      .catch(() => { if (!controller.signal.aborted) setMetrics({ kind: 'error' }) })
+    return () => controller.abort()
+  }, [])
+
+  const values = metrics.kind === 'loaded' ? [null, metrics.teachers, metrics.classes] : [null, null, null]
+  return (
+    <>
+      {metrics.kind === 'error' && <p role="alert">Não foi possível carregar os indicadores. Recarregue a página.</p>}
+      <section className="admin-metrics" aria-label="Indicadores do painel">
+        {['Alunos', 'Professores', 'Turmas'].map((label, index) => (
+          <article className="admin-card admin-metric" key={label}>
+            <div className="admin-metric-top">
+              <span>{label}</span>
+              <span className={`admin-metric-icon${index === 1 ? ' admin-metric-icon--green' : index === 2 ? ' admin-metric-icon--purple' : ''}`} aria-hidden="true">▦</span>
+            </div>
+            <strong>{values[index] ?? '—'}</strong>
+            <p>{index === 0 ? 'Cadastro ainda não disponível' : metrics.kind === 'loading' ? 'Carregando...' : metrics.kind === 'error' ? 'Não disponível' : 'Cadastrados na escola'}</p>
+          </article>
+        ))}
+      </section>
+    </>
+  )
+}
+
 export function PortalPreview({ profile, schoolName, onLogout, busy, error }: PortalProps) {
   const config = portals[profile]
   const authenticated = schoolName !== undefined
@@ -131,7 +176,7 @@ export function PortalPreview({ profile, schoolName, onLogout, busy, error }: Po
           <div className="admin-notice" role="status">
             <span aria-hidden="true">ⓘ</span>
             {authenticated
-              ? <p><strong>Ambiente de testes.</strong> As demais seções e os indicadores ainda não estão integrados.</p>
+              ? <p><strong>Ambiente de testes.</strong> Algumas seções e indicadores ainda não estão integrados.</p>
               : <p><strong>Pré-visualização pública.</strong> Sem autenticação, dados reais ou operações disponíveis.</p>}
           </div>
           {error && <p role="alert">{error}</p>}
@@ -163,7 +208,7 @@ export function PortalPreview({ profile, schoolName, onLogout, busy, error }: Po
 
           {!selected ? (
             <>
-              <section className="admin-metrics" aria-label="Indicadores do painel">
+              {authenticated && profile === 'admin' ? <SchoolDashboardMetrics /> : <section className="admin-metrics" aria-label="Indicadores do painel">
                 {config.metrics.map((metric, index) => (
                   <article className="admin-card admin-metric" key={metric}>
                     <div className="admin-metric-top">
@@ -173,7 +218,7 @@ export function PortalPreview({ profile, schoolName, onLogout, busy, error }: Po
                     <strong>—</strong><p>Disponível após integração</p>
                   </article>
                 ))}
-              </section>
+              </section>}
               <section className="admin-card portal-shortcuts">
                 <div className="admin-section-heading"><div><p className="admin-eyebrow">ACESSE RAPIDAMENTE</p><h2>Seu painel</h2></div></div>
                 <div className="portal-shortcut-grid">

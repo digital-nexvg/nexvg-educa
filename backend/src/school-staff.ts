@@ -53,6 +53,17 @@ export function createSchoolStaffRouter(database: DatabaseProvider = getDatabase
     next()
   })
 
+  router.get('/dashboard', async (_request, response) => {
+    const schoolId: string = response.locals.schoolId
+    const totals = await database().$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`
+      const teachers = await transaction.teacher.count({ where: { schoolId } })
+      const classes = await transaction.schoolClass.count({ where: { schoolId } })
+      return { teachers, classes }
+    })
+    response.json(totals)
+  })
+
   router.get('/classes', async (_request, response) => {
     const schoolId: string = response.locals.schoolId
     const classes = await database().$transaction(async (transaction) => {

@@ -59,14 +59,12 @@ src/
 - **Administração NEXVG** (`/login/adminnex`)
   - Interface para administração da plataforma
 
-Nesta branch, os logins NEXVG e do administrador escolar estão integrados ao
-backend de desenvolvimento. O primeiro acesso escolar exige troca da senha
-provisória e abre o painel protegido após renovar a sessão. O painel identifica
-a escola validada pelo backend; suas seções e indicadores permanecem sem
-integração ou operações disponíveis. Os demais logins continuam demonstrações visuais sem autenticação.
-Nos portais de aluno, professor e responsável, o formulário solicita o código da escola
-(identificador de acesso ou slug). O código ainda não é verificado nem vincula usuários;
-a validação do vínculo e das permissões deverá ocorrer no backend.
+Os logins NEXVG, do administrador escolar e do professor estão integrados ao
+backend. O primeiro acesso escolar e do professor exige troca da senha provisória.
+O painel escolar mostra os totais de professores e turmas cadastrados na escola;
+o total de alunos ainda não está disponível. O login de professor valida no backend
+o código da escola e o vínculo do usuário. Os logins de aluno e responsável
+continuam demonstrações visuais sem autenticação.
 
 Os painéis podem ser visualizados em `/previsualizacao/adminnex`,
 `/previsualizacao/admin`, `/previsualizacao/professor`,
