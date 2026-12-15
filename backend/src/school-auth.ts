@@ -32,6 +32,17 @@ export async function schoolSession(request: Request, database: DatabaseProvider
   if (!session?.membership || session.membership.userId !== session.userId) return null
   if (session.user.mustChangePassword &&
       (!session.user.temporaryPasswordExpiresAt || session.user.temporaryPasswordExpiresAt <= new Date())) return null
+  if (role === 'STUDENT') {
+    const membership = session.membership
+    const active = await database().$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT set_config('app.school_id', ${membership.schoolId}, true)`
+      return transaction.student.findFirst({
+        where: { schoolId: membership.schoolId, membershipId: membership.id, status: 'ACTIVE' },
+        select: { id: true },
+      })
+    })
+    if (!active) return null
+  }
   return { ...session, membership: session.membership }
 }
 
@@ -77,7 +88,7 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase,
             school: { status: 'ACTIVE', ...(schoolRequired ? { slug: schoolIdentifier } : {}) },
             roles: { some: { role } },
           },
-          select: { id: true },
+          select: { id: true, schoolId: true },
         },
       },
     })
@@ -106,6 +117,13 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase,
         select: { id: true },
       })
       if (!current) return false
+      if (role === 'STUDENT') {
+        await transaction.$queryRaw`SELECT set_config('app.school_id', ${membership.schoolId}, true)`
+        const student = await transaction.student.findFirst({
+          where: { schoolId: membership.schoolId, membershipId: membership.id, status: 'ACTIVE' }, select: { id: true },
+        })
+        if (!student) return false
+      }
       await transaction.session.create({
         data: { userId: user.id, membershipId: membership.id, tokenHash: digest(token), expiresAt: new Date(Date.now() + SESSION_MS) },
       })

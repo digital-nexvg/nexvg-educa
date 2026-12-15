@@ -292,7 +292,6 @@ export function createSchoolStudentsRouter(database: DatabaseProvider): Router {
       }
       await transaction.student.update({ where: { id }, data: { departureDate: date, status: 'INACTIVE' } })
       if (student.membership) {
-        await transaction.membership.updateMany({ where: { id: student.membership.id, schoolId }, data: { status: 'INACTIVE' } })
         await transaction.session.updateMany({ where: { membershipId: student.membership.id, revokedAt: null }, data: { revokedAt: new Date() } })
       }
       await transaction.auditLog.create({ data: { schoolId, actorId: response.locals.actorId,
