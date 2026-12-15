@@ -57,6 +57,7 @@ export function createSchoolStudentsRouter(database: DatabaseProvider): Router {
   const select = {
     id: true, registrationNumber: true, fullName: true, birthDate: true, cpf: true, sex: true, address: true,
     guardianContact: true, shift: true, birthCertificate: true, addressProof: true, guardianIdentity: true, status: true,
+    departureDate: true, erasureRequests: { where: { status: 'PENDING' }, select: { createdAt: true } },
     enrollments: { select: { classEnrollments: { where: { endDate: null }, select: {
       class: { select: { id: true, name: true, gradeLevel: { select: { name: true } }, academicYear: { select: { name: true } } } },
     } } } },
@@ -88,12 +89,14 @@ export function createSchoolStudentsRouter(database: DatabaseProvider): Router {
         }
         const current = id ? await transaction.student.findFirst({ where: { id, schoolId }, select }) : null
         if (id && !current) throw new Error('NOT_FOUND')
+        if (current?.departureDate && parsed.data.birthDate > current.departureDate) throw new Error('INVALID_BIRTH_DATE')
         const existingClass = current?.enrollments.flatMap((item) => item.classEnrollments)[0]?.class
         if (existingClass && parsed.classId && existingClass.id !== parsed.classId) throw new Error('TRANSFER_NOT_AVAILABLE')
         const schoolClass = parsed.classId && !existingClass
           ? await transaction.schoolClass.findFirst({ where: { id: parsed.classId, schoolId } }) : null
         if (parsed.classId && !existingClass && !schoolClass) throw new Error('INVALID_CLASS')
         if (schoolClass && current?.enrollments.length) throw new Error('TRANSFER_NOT_AVAILABLE')
+        if (schoolClass && current?.departureDate) throw new Error('STUDENT_DEPARTED')
         const saved = id
           ? await transaction.student.update({ where: { id }, data: parsed.data })
           : await transaction.student.create({ data: {
@@ -120,6 +123,10 @@ export function createSchoolStudentsRouter(database: DatabaseProvider): Router {
         response.status(400).json({ error: 'Selecione uma turma da sua escola.' })
       } else if (error instanceof Error && error.message === 'TRANSFER_NOT_AVAILABLE') {
         response.status(409).json({ error: 'A mudança de turma ainda não está disponível.' })
+      } else if (error instanceof Error && error.message === 'STUDENT_DEPARTED') {
+        response.status(409).json({ error: 'Não é possível vincular uma turma após a saída do aluno.' })
+      } else if (error instanceof Error && error.message === 'INVALID_BIRTH_DATE') {
+        response.status(400).json({ error: 'O nascimento não pode ser posterior à saída do aluno.' })
       } else if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
         response.status(409).json({ error: 'Não foi possível gerar a matrícula. Tente novamente.' })
       } else {
@@ -130,5 +137,87 @@ export function createSchoolStudentsRouter(database: DatabaseProvider): Router {
 
   router.post('/', save)
   router.put('/:studentId', save)
+
+  router.post('/:studentId/departure', async (request, response) => {
+    const id = request.params.studentId
+    const body: unknown = request.body
+    if (typeof id !== 'string' || !uuid.test(id) || typeof body !== 'object' || body === null ||
+        !('date' in body) || typeof body.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.date) ||
+        !('reason' in body) || (body.reason !== 'TRANSFERRED' && body.reason !== 'CANCELLED' && body.reason !== 'COMPLETED')) {
+      response.status(400).json({ error: 'Informe a data e o motivo da saída.' })
+      return
+    }
+    const date = new Date(`${body.date}T00:00:00.000Z`)
+    const today = new Date()
+    const todayUtc = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()))
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== body.date || date > todayUtc) {
+      response.status(400).json({ error: 'Informe uma data de saída válida, que não esteja no futuro.' })
+      return
+    }
+    const schoolId: string = response.locals.schoolId
+    const reason = body.reason
+    const result = await database().$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`
+      await transaction.$queryRaw`SELECT id FROM students WHERE id = ${id}::uuid AND school_id = ${schoolId}::uuid FOR UPDATE`
+      const student = await transaction.student.findFirst({
+        where: { id, schoolId },
+        select: { birthDate: true, departureDate: true, enrollments: { where: { status: 'ACTIVE' },
+          select: { id: true, enrollmentDate: true, classEnrollments: { where: { endDate: null }, select: { startDate: true } } } } },
+      })
+      if (!student) return 'NOT_FOUND'
+      if (student.departureDate) return 'ALREADY_DEPARTED'
+      if (student.birthDate > date || student.enrollments.some((item) => item.enrollmentDate > date ||
+          item.classEnrollments.some((entry) => entry.startDate > date))) return 'INVALID_DATE'
+      const enrollmentIds = student.enrollments.map((item) => item.id)
+      const classEnd = new Date(date)
+      classEnd.setUTCDate(classEnd.getUTCDate() + 1)
+      if (enrollmentIds.length) {
+        await transaction.classEnrollment.updateMany({
+          where: { schoolId, enrollmentId: { in: enrollmentIds }, endDate: null }, data: { endDate: classEnd },
+        })
+        await transaction.enrollment.updateMany({
+          where: { schoolId, id: { in: enrollmentIds }, status: 'ACTIVE' }, data: { endDate: date, status: reason },
+        })
+      }
+      await transaction.student.update({ where: { id }, data: { departureDate: date, status: 'INACTIVE' } })
+      await transaction.auditLog.create({ data: { schoolId, actorId: response.locals.actorId,
+        targetStudentId: id, event: 'STUDENT_DEPARTED' } })
+      return 'OK'
+    })
+    if (result === 'NOT_FOUND') response.status(404).json({ error: 'Aluno não encontrado.' })
+    else if (result === 'ALREADY_DEPARTED') response.status(409).json({ error: 'A saída deste aluno já foi registrada.' })
+    else if (result === 'INVALID_DATE') response.status(400).json({ error: 'A saída não pode ser anterior ao nascimento ou ao início da matrícula ou turma.' })
+    else response.status(204).end()
+  })
+
+  router.post('/:studentId/erasure-requests', async (request, response) => {
+    const id = request.params.studentId
+    if (typeof id !== 'string' || !uuid.test(id)) {
+      response.status(400).json({ error: 'Aluno inválido.' })
+      return
+    }
+    const schoolId: string = response.locals.schoolId
+    try {
+      const found = await database().$transaction(async (transaction) => {
+        await transaction.$queryRaw`SELECT set_config('app.school_id', ${schoolId}, true)`
+        await transaction.$queryRaw`SELECT id FROM students WHERE id = ${id}::uuid AND school_id = ${schoolId}::uuid FOR UPDATE`
+        const student = await transaction.student.findFirst({ where: { id, schoolId }, select: { id: true } })
+        if (!student) return false
+        await transaction.studentErasureRequest.create({ data: { schoolId, studentId: id, requestedById: response.locals.actorId } })
+        await transaction.auditLog.create({ data: { schoolId, actorId: response.locals.actorId,
+          targetStudentId: id, event: 'STUDENT_ERASURE_REQUESTED' } })
+        return true
+      })
+      if (!found) response.status(404).json({ error: 'Aluno não encontrado.' })
+      else response.status(201).json({ message: 'Solicitação registrada para análise. Nenhum dado foi excluído.' })
+    } catch (error: unknown) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+        response.status(409).json({ error: 'Já existe uma solicitação pendente para este aluno.' })
+      } else {
+        throw error
+      }
+    }
+  })
+
   return router
 }

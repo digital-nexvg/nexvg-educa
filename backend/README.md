@@ -74,6 +74,9 @@ e marcação de documentos sem anexos. Dados de saúde e acesso de alunos não e
 incluídos. O dashboard conta alunos, professores e turmas da escola autenticada.
 Essa funcionalidade de alunos está disponível apenas em desenvolvimento para testes
 com dados fictícios; a publicação em produção depende das políticas de proteção.
+Também é possível registrar saída e solicitações de exclusão para análise, sem
+excluir dados. A conferência pela NEXVG e a reaplicação após restauração ainda
+não foram implementadas.
 As novas tabelas de alunos e matrículas exigem RLS e permissões mínimas no papel
 restrito de cada ambiente; a migração deve ser aplicada com credencial administrativa.
 Professores recebem senha inicial válida por 48 horas, com troca no primeiro

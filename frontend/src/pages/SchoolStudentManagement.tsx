@@ -6,6 +6,7 @@ type Student = {
   id: string; registrationNumber: string; fullName: string; birthDate: string
   cpf: string | null; sex: string | null; address: string | null; guardianContact: string | null; shift: string | null
   birthCertificate: boolean; addressProof: boolean; guardianIdentity: boolean
+  status: string; departureDate: string | null; erasureRequests: { createdAt: string }[]
   enrollments: { classEnrollments: { class: SchoolClass }[] }[]
 }
 
@@ -20,6 +21,9 @@ function isStudent(obj: unknown): obj is Student {
     typeof obj.fullName === 'string' && typeof obj.birthDate === 'string' &&
     nullable(obj.cpf) && nullable(obj.sex) && nullable(obj.address) && nullable(obj.guardianContact) && nullable(obj.shift) &&
     typeof obj.birthCertificate === 'boolean' && typeof obj.addressProof === 'boolean' && typeof obj.guardianIdentity === 'boolean' &&
+    typeof obj.status === 'string' && nullable(obj.departureDate) &&
+    Array.isArray(obj.erasureRequests) && obj.erasureRequests.every((entry: unknown) =>
+      isRecord(entry) && typeof entry.createdAt === 'string') &&
     Array.isArray(obj.enrollments) && obj.enrollments.every((enrollment: unknown) =>
       typeof enrollment === 'object' && enrollment !== null && 'classEnrollments' in enrollment &&
       Array.isArray(enrollment.classEnrollments) && enrollment.classEnrollments.every((entry: unknown) =>
@@ -35,6 +39,7 @@ export function SchoolStudentManagement() {
   const [notice, setNotice] = useState('')
   const [editing, setEditing] = useState<Student | null>(null)
   const [showForm, setShowForm] = useState(false)
+  const [action, setAction] = useState<{ student: Student; type: 'departure' | 'erasure' } | null>(null)
 
   const refresh = useCallback(async () => {
     const [studentData, classData] = await Promise.all([load('/api/v1/school/students'), load('/api/v1/school/classes')])
@@ -88,6 +93,34 @@ export function SchoolStudentManagement() {
     } finally { setBusy(false) }
   }
 
+  async function submitAction(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!action) return
+    const fields = new FormData(event.currentTarget)
+    const path = action.type === 'departure' ? 'departure' : 'erasure-requests'
+    const body = action.type === 'departure' ? { date: fields.get('date'), reason: fields.get('reason') } : {}
+    setError(''); setNotice(''); setBusy(true)
+    try {
+      const response = await fetch(`/api/v1/school/students/${encodeURIComponent(action.student.id)}/${path}`, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      })
+      if (!response.ok) {
+        const data: unknown = await response.json()
+        throw new Error(typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string'
+          ? data.error : 'Não foi possível registrar a operação.')
+      }
+      setAction(null)
+      setNotice(action.type === 'departure' ? 'Saída registrada.' : 'Solicitação registrada para análise. Nenhum dado foi excluído.')
+      try {
+        const data = await refresh()
+        setStudents(data.students); setClasses(data.classes)
+      } catch { setError('Operação concluída, mas não foi possível atualizar a lista. Recarregue a página.') }
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : 'Não foi possível registrar a operação.')
+    } finally { setBusy(false) }
+  }
+
   const currentClass = editing?.enrollments.flatMap((item) => item.classEnrollments)[0]?.class
   return <section className="admin-card admin-school-form">
     {error && <p role="alert">{error}</p>}
@@ -127,9 +160,29 @@ export function SchoolStudentManagement() {
         <button type="submit" className="admin-primary-button" disabled={busy}>{busy ? 'Salvando...' : 'Salvar'}</button>
       </form>}
       {students.length ? <ul>{students.map((student) => <li key={student.id}>
-        {student.fullName} — matrícula {student.registrationNumber}{' '}
-        <button type="button" className="admin-secondary-button" onClick={() => { setEditing(student); setShowForm(true); setError(''); setNotice('') }}>Editar</button>
+        {student.fullName} — matrícula {student.registrationNumber}
+        {student.departureDate && ' — saída registrada'}
+        {student.erasureRequests.length > 0 && ' — solicitação de exclusão pendente'}{' '}
+        <button type="button" className="admin-secondary-button" onClick={() => { setAction(null); setEditing(student); setShowForm(true); setError(''); setNotice('') }}>Editar</button>{' '}
+        {!student.departureDate && <button type="button" className="admin-secondary-button" onClick={() => { setShowForm(false); setAction({ student, type: 'departure' }); setError(''); setNotice('') }}>Registrar saída</button>}{' '}
+        {student.erasureRequests.length === 0 && <button type="button" className="admin-secondary-button" onClick={() => { setShowForm(false); setAction({ student, type: 'erasure' }); setError(''); setNotice('') }}>Solicitar exclusão</button>}
       </li>)}</ul> : <p>Nenhum aluno cadastrado.</p>}
+      {action && <form onSubmit={submitAction}>
+        <h2>{action.type === 'departure' ? 'Registrar saída' : 'Solicitar exclusão'}</h2>
+        <p>Aluno: {action.student.fullName}</p>
+        {action.type === 'departure' ? <>
+          <p>Esta ação encerrará a matrícula ativa e iniciará o prazo de guarda de 10 anos. O histórico será preservado.</p>
+          <div className="admin-form-grid">
+            <label>Data da saída<input type="date" name="date" required /></label>
+            <label>Motivo da saída<select name="reason" required defaultValue=""><option value="">Selecione</option>
+              <option value="TRANSFERRED">Transferência</option><option value="CANCELLED">Cancelamento</option>
+              <option value="COMPLETED">Conclusão</option>
+            </select></label>
+          </div>
+        </> : <p>O pedido será encaminhado para análise. O prazo de guarda será verificado pela NEXVG; nenhum dado será excluído agora.</p>}
+        <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => setAction(null)}>Cancelar</button>{' '}
+        <button type="submit" className="admin-primary-button" disabled={busy}>{busy ? 'Registrando...' : 'Confirmar'}</button>
+      </form>}
     </>}
   </section>
 }

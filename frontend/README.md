@@ -65,6 +65,7 @@ O painel escolar permite cadastrar e editar alunos, marcar documentos entregues 
 vincular uma turma inicial, além de mostrar os totais de alunos, professores e turmas.
 Alterações de turma, dados de saúde e anexos ainda não estão disponíveis.
 O cadastro de alunos está restrito ao desenvolvimento e a dados fictícios por enquanto.
+As ações de saída e solicitação de exclusão não executam a exclusão definitiva.
 O login de professor valida no backend
 o código da escola e o vínculo do usuário. Os logins de aluno e responsável
 continuam demonstrações visuais sem autenticação.

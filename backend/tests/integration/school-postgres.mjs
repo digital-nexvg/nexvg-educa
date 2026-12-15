@@ -205,6 +205,21 @@ try {
   assert.equal(listedStudent.enrollments[0].classEnrollments[0].class.id, alphaClass)
   assert.equal(listedStudent.birthCertificate, true)
   assert.equal((await request(`/school/students/${studentId}`, 'PUT', { ...studentBody, classId: betaClass }, alphaCookie)).status, 409)
+  const erasurePath = `/school/students/${studentId}/erasure-requests`
+  const departurePath = `/school/students/${studentId}/departure`
+  assert.equal((await request(erasurePath, 'POST', {}, betaCookie)).status, 404)
+  assert.equal((await request(erasurePath, 'POST', {}, alphaCookie)).status, 201)
+  assert.equal((await request(erasurePath, 'POST', {}, alphaCookie)).status, 409)
+  assert.equal((await request(departurePath, 'POST', { date: '2999-01-01', reason: 'TRANSFERRED' }, alphaCookie)).status, 400)
+  const departure = { date: new Date().toISOString().slice(0, 10), reason: 'TRANSFERRED' }
+  assert.equal((await request(departurePath, 'POST', departure, betaCookie)).status, 404)
+  assert.equal((await request(departurePath, 'POST', departure, alphaCookie)).status, 204)
+  assert.equal((await request(departurePath, 'POST', departure, alphaCookie)).status, 409)
+  const departedStudent = (await (await request('/school/students', 'GET', undefined, alphaCookie)).json()).students[0]
+  assert.equal(departedStudent.status, 'INACTIVE')
+  assert.equal(departedStudent.departureDate.slice(0, 10), departure.date)
+  assert.equal(departedStudent.erasureRequests.length, 1)
+  assert.equal(departedStudent.enrollments[0].classEnrollments.length, 0)
   const teacherBody = {
     name: 'Synthetic Teacher', email: `${usernames[3]}@example.test`, contact: '123456789',
     subject: 'Synthetic subject', username: usernames[3], password, classIds: [betaClass],
@@ -303,6 +318,7 @@ try {
   for (const school of createdSchools) if (!schoolIds.includes(school.id)) schoolIds.push(school.id)
   if (schoolIds.length) {
     await db.auditLog.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.studentErasureRequest.deleteMany({ where: { schoolId: { in: schoolIds } } })
     await db.classEnrollment.deleteMany({ where: { schoolId: { in: schoolIds } } })
     await db.enrollment.deleteMany({ where: { schoolId: { in: schoolIds } } })
     await db.student.deleteMany({ where: { schoolId: { in: schoolIds } } })
