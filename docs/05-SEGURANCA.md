@@ -154,6 +154,14 @@ restrita ao superadministrador e revoga as sessões anteriores. A entrega da
 senha deve ocorrer por canal seguro fora da plataforma. RLS e a auditoria de
 segurança abrangente continuam pendentes de implementação e validação.
 
+Para novos alunos e responsáveis, a interface gera senhas provisórias
+independentes no navegador e as mostra uma única vez à escola para entrega
+separada por canal seguro. As senhas são enviadas no pedido de criação ou
+reemissão, mas não são devolvidas pela API nem registradas em texto puro.
+Expiram em 48 horas, exigem troca e podem ser reemitidas pela escola; a
+reemissão revoga sessões anteriores. O vínculo do responsável deve ser validado
+pela escola. Os dados e acessos permanecem restritos a testes fictícios.
+
 Deverá considerar:
 
 * Comprimento mínimo.

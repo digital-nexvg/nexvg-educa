@@ -16,6 +16,7 @@ const tokens = {
   changing: 'c'.repeat(64),
 }
 let createdUser
+let studentAccountUsers = []
 let assignments
 let resetData
 let revoked
@@ -40,11 +41,12 @@ const transaction = {
   },
   subject: { async upsert() { return { id: 'subject' } } },
   user: {
-    async create({ data }) { createdUser = data; return { id: 'user' } },
+    async create({ data }) { createdUser = data; studentAccountUsers.push(data); return { id: 'user' } },
     async update({ where, data }) { assert.equal(where.id, userId); resetData = data },
   },
   session: { async updateMany({ where }) { assert.equal(where.userId, userId); revoked = true } },
   membership: { async create() { return { id: 'membership' } } },
+  studentGuardian: { async create({ data }) { assert.equal(data.schoolId, alpha) } },
   teacher: {
     async count({ where }) { assert.equal(where.schoolId, alpha); return 2 },
     async create() { return { id: 'teacher' } },
@@ -131,14 +133,27 @@ test('cadastro de aluno exige autorização e valida dados e turma da escola', a
     fullName: 'Aluno Fictício', birthDate: '2015-01-01', cpf: '', sex: '', address: '',
     guardianContact: '', shift: '', classId: alphaClass,
     birthCertificate: false, addressProof: false, guardianIdentity: false,
+    guardianName: 'Responsável Fictício', guardianEmail: 'guardian@example.test', guardianValidated: true,
+    studentPassword: 'student-synthetic-password', guardianPassword: 'guardian-synthetic-password',
   }
   assert.equal((await request('/school/students', tokens.teacher, student)).status, 401)
   assert.equal((await request('/school/students', tokens.changing, student)).status, 403)
   assert.equal((await request('/school/students', tokens.admin, { ...student, cpf: '11111111111' })).status, 400)
+  assert.equal((await request('/school/students', tokens.admin, { ...student, guardianValidated: false })).status, 400)
+  assert.equal((await request('/school/students', tokens.admin, { ...student, guardianPassword: student.studentPassword })).status, 400)
   assert.equal((await request('/school/students', tokens.admin, { ...student, classId: betaClass })).status, 400)
+  studentAccountUsers = []
   const response = await request('/school/students', tokens.admin, student)
   assert.equal(response.status, 201)
-  assert.match((await response.json()).registrationNumber, /^\d{12}$/)
+  const result = await response.json()
+  assert.match(result.registrationNumber, /^\d{12}$/)
+  assert.equal(JSON.stringify(result).includes('synthetic-password'), false)
+  assert.equal(studentAccountUsers.length, 2)
+  assert.equal(studentAccountUsers[0].username, result.registrationNumber)
+  assert.equal(studentAccountUsers[1].email, student.guardianEmail)
+  assert.ok(studentAccountUsers.every((user) => user.mustChangePassword && user.temporaryPasswordExpiresAt > new Date()))
+  assert.notEqual(studentAccountUsers[0].passwordHash, student.studentPassword)
+  assert.notEqual(studentAccountUsers[1].passwordHash, student.guardianPassword)
 })
 
 test('impede cadastro por professor e antes da troca de senha', async () => {

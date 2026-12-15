@@ -191,17 +191,51 @@ try {
     fullName: 'Synthetic Student', birthDate: '2015-01-01', cpf: '', sex: '', address: 'Synthetic address',
     guardianContact: 'Synthetic contact', shift: 'MANHA', classId: betaClass,
     birthCertificate: true, addressProof: false, guardianIdentity: true,
+    guardianName: 'Synthetic Guardian', guardianEmail: `guardian-${suffix}@example.test`,
+    guardianValidated: true, studentPassword: 'synthetic-student-password',
+    guardianPassword: 'synthetic-guardian-password',
   }
   assert.equal((await request('/school/students', 'POST', studentBody, alphaCookie)).status, 400)
   const createdStudent = await request('/school/students', 'POST', { ...studentBody, classId: '' }, alphaCookie)
   assert.equal(createdStudent.status, 201)
-  const studentId = (await createdStudent.json()).id
+  const { id: studentId, registrationNumber } = await createdStudent.json()
+  const studentLogin = (schoolIdentifier, secret) => request('/student/auth/login', 'POST', {
+    schoolIdentifier, username: registrationNumber, password: secret,
+  })
+  const guardianLogin = (schoolIdentifier, secret) => request('/guardian/auth/login', 'POST', {
+    schoolIdentifier, username: studentBody.guardianEmail, password: secret,
+  })
+  assert.equal((await studentLogin(`beta-${suffix}`, studentBody.studentPassword)).status, 401)
+  assert.equal((await guardianLogin(`beta-${suffix}`, studentBody.guardianPassword)).status, 401)
+  assert.equal((await guardianLogin(`alpha-${suffix}`, studentBody.studentPassword)).status, 401)
+  const studentSession = await studentLogin(`alpha-${suffix}`, studentBody.studentPassword)
+  const guardianSession = await guardianLogin(`alpha-${suffix}`, studentBody.guardianPassword)
+  assert.equal(studentSession.status, 204)
+  assert.equal(guardianSession.status, 204)
+  let studentCookie = cookie(studentSession)
+  const guardianCookie = cookie(guardianSession)
+  assert.equal((await request('/school/students', 'GET', undefined, studentCookie)).status, 401)
+  assert.equal((await request('/school/students', 'GET', undefined, guardianCookie)).status, 401)
+  assert.equal((await request('/student/auth/change-password', 'POST', { password: permanentPassword }, studentCookie)).status, 204)
+  const studentLoginPermanent = await studentLogin(`alpha-${suffix}`, permanentPassword)
+  assert.equal(studentLoginPermanent.status, 204)
+  studentCookie = cookie(studentLoginPermanent)
+  assert.equal((await request('/guardian/auth/change-password', 'POST', { password: permanentPassword }, guardianCookie)).status, 204)
   assert.deepEqual(await dashboard(alphaCookie), { students: 1, teachers: 0, classes: 2 })
   assert.deepEqual(await dashboard(betaCookie), { students: 0, teachers: 0, classes: 1 })
   assert.equal((await (await request('/school/students', 'GET', undefined, betaCookie)).json()).students.length, 0)
   assert.equal((await request(`/school/students/${studentId}`, 'PUT', { ...studentBody, classId: alphaClass }, betaCookie)).status, 404)
   assert.equal((await request(`/school/students/${studentId}`, 'PUT', { ...studentBody, classId: alphaClass }, alphaCookie)).status, 200)
   const listedStudent = (await (await request('/school/students', 'GET', undefined, alphaCookie)).json()).students[0]
+  assert.equal(listedStudent.guardians.length, 1)
+  const resetPathStudent = `/school/students/${studentId}/temporary-password`
+  assert.equal((await request(resetPathStudent, 'POST', { role: 'STUDENT', password }, betaCookie)).status, 404)
+  assert.equal((await request(resetPathStudent, 'POST', { role: 'STUDENT', password }, alphaCookie)).status, 204)
+  assert.equal((await request('/student/auth/session', 'GET', undefined, studentCookie)).status, 401)
+  assert.equal((await studentLogin(`alpha-${suffix}`, password)).status, 204)
+  assert.equal((await request(resetPathStudent, 'POST', { role: 'GUARDIAN', membershipId: listedStudent.guardians[0].membershipId, password }, betaCookie)).status, 404)
+  assert.equal((await request(resetPathStudent, 'POST', { role: 'GUARDIAN', membershipId: listedStudent.guardians[0].membershipId, password }, alphaCookie)).status, 204)
+  assert.equal((await guardianLogin(`alpha-${suffix}`, password)).status, 204)
   assert.equal(listedStudent.enrollments[0].classEnrollments[0].class.id, alphaClass)
   assert.equal(listedStudent.birthCertificate, true)
   assert.equal((await request(`/school/students/${studentId}`, 'PUT', { ...studentBody, classId: betaClass }, alphaCookie)).status, 409)
@@ -214,6 +248,7 @@ try {
   const departure = { date: new Date().toISOString().slice(0, 10), reason: 'TRANSFERRED' }
   assert.equal((await request(departurePath, 'POST', departure, betaCookie)).status, 404)
   assert.equal((await request(departurePath, 'POST', departure, alphaCookie)).status, 204)
+  assert.equal((await studentLogin(`alpha-${suffix}`, password)).status, 401)
   assert.equal((await request(departurePath, 'POST', departure, alphaCookie)).status, 409)
   const departedStudent = (await (await request('/school/students', 'GET', undefined, alphaCookie)).json()).students[0]
   assert.equal(departedStudent.status, 'INACTIVE')
@@ -317,7 +352,10 @@ try {
   for (const user of createdUsers) if (!userIds.includes(user.id)) userIds.push(user.id)
   for (const school of createdSchools) if (!schoolIds.includes(school.id)) schoolIds.push(school.id)
   if (schoolIds.length) {
+    const schoolUsers = await db.membership.findMany({ where: { schoolId: { in: schoolIds } }, select: { userId: true } })
+    for (const user of schoolUsers) if (!userIds.includes(user.userId)) userIds.push(user.userId)
     await db.auditLog.deleteMany({ where: { schoolId: { in: schoolIds } } })
+    await db.studentGuardian.deleteMany({ where: { schoolId: { in: schoolIds } } })
     await db.studentErasureRequest.deleteMany({ where: { schoolId: { in: schoolIds } } })
     await db.classEnrollment.deleteMany({ where: { schoolId: { in: schoolIds } } })
     await db.enrollment.deleteMany({ where: { schoolId: { in: schoolIds } } })

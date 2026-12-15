@@ -35,6 +35,8 @@ enum GlobalRole {
 enum SchoolRole {
   SCHOOL_ADMIN
   TEACHER
+  STUDENT
+  GUARDIAN
 }
 
 model School {
@@ -57,6 +59,7 @@ model School {
   enrollments Enrollment[]
   classEnrollments ClassEnrollment[]
   studentErasureRequests StudentErasureRequest[]
+  studentGuardians StudentGuardian[]
 
   @@map("schools")
 }
@@ -64,7 +67,7 @@ model School {
 model User {
   id           String       @id @default(uuid()) @db.Uuid
   name         String
-  email        String       @unique
+  email        String?      @unique
   username     String?      @unique
   passwordHash String       @map("password_hash")
   mustChangePassword Boolean @default(false) @map("must_change_password")
@@ -94,6 +97,8 @@ model Membership {
   roles       MembershipRole[]
   sessions    Session[]
   teacher     Teacher?
+  student     Student?
+  studentGuardians StudentGuardian[]
 
   @@unique([userId, schoolId])
   @@unique([id, schoolId])
@@ -253,6 +258,7 @@ model TeachingAssignment {
 model Student {
   id                 String   @id @default(uuid()) @db.Uuid
   schoolId           String   @map("school_id") @db.Uuid
+  membershipId       String?  @unique @map("membership_id") @db.Uuid
   registrationNumber String   @map("registration_number")
   fullName           String   @map("full_name")
   birthDate          DateTime @map("birth_date") @db.Date
@@ -269,14 +275,33 @@ model Student {
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
   school             School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  membership         Membership? @relation(fields: [membershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
   enrollments        Enrollment[]
   auditLogs          AuditLog[]
   erasureRequests    StudentErasureRequest[]
+  guardians          StudentGuardian[]
 
   @@unique([id, schoolId])
+  @@unique([membershipId, schoolId])
   @@unique([schoolId, registrationNumber])
   @@index([schoolId, fullName])
   @@map("students")
+}
+
+model StudentGuardian {
+  id           String @id @default(uuid()) @db.Uuid
+  schoolId     String @map("school_id") @db.Uuid
+  studentId    String @map("student_id") @db.Uuid
+  membershipId String @map("membership_id") @db.Uuid
+  active       Boolean @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  school       School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student      Student @relation(fields: [studentId, schoolId], references: [id, schoolId], onDelete: Restrict)
+  membership   Membership @relation(fields: [membershipId, schoolId], references: [id, schoolId], onDelete: Restrict)
+
+  @@unique([studentId, membershipId])
+  @@index([schoolId, membershipId])
+  @@map("student_guardians")
 }
 
 model Enrollment {

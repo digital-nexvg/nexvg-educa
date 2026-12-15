@@ -331,6 +331,10 @@ sessão. A troca da senha provisória é exigida antes da liberação do painel.
 Após a troca, as sessões anteriores são revogadas e uma nova sessão vinculada
 à mesma escola é emitida para acesso direto ao painel. As seções escolares
 ainda não integradas permanecem indisponíveis.
+Alunos e responsáveis possuem autenticação separada por papel, escola e
+conta, com troca obrigatória da senha provisória. Os painéis desses perfis ainda
+não exibem dados acadêmicos integrados. Os vínculos autorizados entre aluno e
+responsável pertencem à escola e têm RLS forçado.
 O RLS permanece uma camada adicional pendente; a autorização no backend não
 substitui sua implementação nem os testes de isolamento exigidos.
 

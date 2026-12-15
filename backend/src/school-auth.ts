@@ -52,10 +52,13 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase,
       return
     }
     const username = body.username.trim().toLowerCase()
+    const guardianLogin = role === 'GUARDIAN'
+    const schoolRequired = role !== 'SCHOOL_ADMIN'
     const schoolIdentifier = 'schoolIdentifier' in body && typeof body.schoolIdentifier === 'string'
       ? body.schoolIdentifier.trim().toLowerCase() : ''
-    if (!/^[a-z0-9._-]{3,64}$/.test(username) || body.password.length < 1 || body.password.length > 256 ||
-        (role === 'TEACHER' && (schoolIdentifier.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(schoolIdentifier)))) {
+    if (!(guardianLogin ? username.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username)
+      : /^[a-z0-9._-]{3,64}$/.test(username)) || body.password.length < 1 || body.password.length > 256 ||
+        (schoolRequired && (schoolIdentifier.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(schoolIdentifier)))) {
       response.status(400).json({ error: 'Informe usuário e senha válidos.' })
       return
     }
@@ -65,13 +68,13 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase,
       return
     }
     const user = await database().user.findUnique({
-      where: { username },
+      where: guardianLogin ? { email: username } : { username },
       select: {
         id: true, status: true, passwordHash: true, mustChangePassword: true, temporaryPasswordExpiresAt: true,
         memberships: {
           where: {
             status: 'ACTIVE',
-            school: { status: 'ACTIVE', ...(role === 'TEACHER' ? { slug: schoolIdentifier } : {}) },
+            school: { status: 'ACTIVE', ...(schoolRequired ? { slug: schoolIdentifier } : {}) },
             roles: { some: { role } },
           },
           select: { id: true },
@@ -188,7 +191,8 @@ export function createSchoolAuthRouter(database: DatabaseProvider = getDatabase,
       })
       await transaction.$queryRaw`SELECT set_config('app.school_id', ${session.membership.schoolId}, true)`
       await transaction.auditLog.create({
-        data: { actorId: session.userId, targetUserId: session.userId, schoolId: session.membership.schoolId, event: role === 'TEACHER' ? 'TEACHER_PASSWORD_CHANGED' : 'SCHOOL_ADMIN_PASSWORD_CHANGED' },
+        data: { actorId: session.userId, targetUserId: session.userId, schoolId: session.membership.schoolId,
+          event: `${role}_PASSWORD_CHANGED` },
       })
       return true
     })

@@ -10,7 +10,7 @@ type Status =
   | { kind: 'change' }
   | { kind: 'allowed'; schoolName: string }
 
-export function ProtectedSchoolAdmin({ teacher = false }: { teacher?: boolean }) {
+export function ProtectedSchoolAdmin({ teacher = false, student = false, guardian = false }: { teacher?: boolean; student?: boolean; guardian?: boolean }) {
   const [status, setStatus] = useState<Status>({ kind: 'loading' })
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -18,7 +18,8 @@ export function ProtectedSchoolAdmin({ teacher = false }: { teacher?: boolean })
   const [busy, setBusy] = useState(false)
   const [sessionVersion, setSessionVersion] = useState(0)
   const navigate = useNavigate()
-  const authPath = teacher ? '/api/v1/teacher/auth' : '/api/v1/school/auth'
+  const authPath = student ? '/api/v1/student/auth' : guardian ? '/api/v1/guardian/auth' : teacher ? '/api/v1/teacher/auth' : '/api/v1/school/auth'
+  const loginPath = student ? '/login/alunos' : guardian ? '/login/responsavel' : teacher ? '/login/professor' : '/login/admin'
 
   useEffect(() => {
     const controller = new AbortController()
@@ -71,7 +72,7 @@ export function ProtectedSchoolAdmin({ teacher = false }: { teacher?: boolean })
     try {
       const response = await fetch(`${authPath}/logout`, { method: 'POST', credentials: 'same-origin' })
       if (response.status !== 204) throw new Error('Não foi possível sair. Tente novamente.')
-      navigate(teacher ? '/login/professor' : '/login/admin', { replace: true })
+      navigate(loginPath, { replace: true })
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível sair.')
     } finally {
@@ -79,11 +80,11 @@ export function ProtectedSchoolAdmin({ teacher = false }: { teacher?: boolean })
     }
   }
 
-  if (status.kind === 'unauthorized') return <Navigate to={teacher ? '/login/professor' : '/login/admin'} replace />
+  if (status.kind === 'unauthorized') return <Navigate to={loginPath} replace />
   if (status.kind === 'loading') return <main role="status">Verificando acesso...</main>
   if (status.kind === 'error') return <main role="alert">Não foi possível verificar a sessão. Tente novamente.</main>
   if (status.kind === 'allowed') {
-    return <PortalPreview profile={teacher ? 'professor' : 'admin'} schoolName={status.schoolName} onLogout={logout} busy={busy} error={error} />
+    return <PortalPreview profile={student ? 'alunos' : guardian ? 'responsavel' : teacher ? 'professor' : 'admin'} schoolName={status.schoolName} onLogout={logout} busy={busy} error={error} />
   }
   return (
     <main className="admin-content">

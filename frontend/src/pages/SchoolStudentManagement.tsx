@@ -7,6 +7,8 @@ type Student = {
   cpf: string | null; sex: string | null; address: string | null; guardianContact: string | null; shift: string | null
   birthCertificate: boolean; addressProof: boolean; guardianIdentity: boolean
   status: string; departureDate: string | null; erasureRequests: { createdAt: string }[]
+  membershipId: string | null
+  guardians: { membershipId: string; membership: { user: { name: string; email: string | null } } }[]
   enrollments: { classEnrollments: { class: SchoolClass }[] }[]
 }
 
@@ -22,6 +24,9 @@ function isStudent(obj: unknown): obj is Student {
     nullable(obj.cpf) && nullable(obj.sex) && nullable(obj.address) && nullable(obj.guardianContact) && nullable(obj.shift) &&
     typeof obj.birthCertificate === 'boolean' && typeof obj.addressProof === 'boolean' && typeof obj.guardianIdentity === 'boolean' &&
     typeof obj.status === 'string' && nullable(obj.departureDate) &&
+    nullable(obj.membershipId) && Array.isArray(obj.guardians) && obj.guardians.every((entry: unknown) =>
+      isRecord(entry) && typeof entry.membershipId === 'string' && isRecord(entry.membership) &&
+      isRecord(entry.membership.user) && typeof entry.membership.user.name === 'string' && nullable(entry.membership.user.email)) &&
     Array.isArray(obj.erasureRequests) && obj.erasureRequests.every((entry: unknown) =>
       isRecord(entry) && typeof entry.createdAt === 'string') &&
     Array.isArray(obj.enrollments) && obj.enrollments.every((enrollment: unknown) =>
@@ -40,6 +45,12 @@ export function SchoolStudentManagement() {
   const [editing, setEditing] = useState<Student | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [action, setAction] = useState<{ student: Student; type: 'departure' | 'erasure' } | null>(null)
+  const [existingGuardian, setExistingGuardian] = useState(false)
+  const [credentials, setCredentials] = useState<{ student?: string; guardian?: string; studentLogin?: string; guardianLogin?: string } | null>(null)
+
+  function temporaryPassword() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (value) => value.toString(16).padStart(2, '0')).join('')
+  }
 
   const refresh = useCallback(async () => {
     const [studentData, classData] = await Promise.all([load('/api/v1/school/students'), load('/api/v1/school/classes')])
@@ -65,12 +76,16 @@ export function SchoolStudentManagement() {
     const form = event.currentTarget
     const fields = new FormData(form)
     const classId = editing?.enrollments.flatMap((item) => item.classEnrollments)[0]?.class.id
+    const studentPassword = editing ? undefined : temporaryPassword()
+    const guardianPassword = editing || existingGuardian ? undefined : temporaryPassword()
     const body = {
       fullName: fields.get('fullName'), birthDate: fields.get('birthDate'), cpf: fields.get('cpf'),
       sex: fields.get('sex'), address: fields.get('address'), guardianContact: fields.get('guardianContact'),
       shift: fields.get('shift'), classId: classId ?? fields.get('classId'),
       birthCertificate: fields.has('birthCertificate'), addressProof: fields.has('addressProof'),
       guardianIdentity: fields.has('guardianIdentity'),
+      ...(!editing ? { guardianName: fields.get('guardianName'), guardianEmail: fields.get('guardianEmail'),
+        guardianValidated: fields.has('guardianValidated'), existingGuardian, studentPassword, guardianPassword } : {}),
     }
     setError(''); setNotice(''); setBusy(true)
     try {
@@ -83,6 +98,15 @@ export function SchoolStudentManagement() {
         throw new Error(typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string'
           ? data.error : 'Não foi possível salvar o cadastro.')
       }
+      if (!editing) {
+        const result: unknown = await response.json()
+        if (!isRecord(result) || typeof result.registrationNumber !== 'string') {
+          setShowForm(false)
+          throw new Error('Cadastro salvo, mas a matrícula não pôde ser exibida. Atualize a lista e reemita as senhas.')
+        }
+        setCredentials({ student: studentPassword, guardian: guardianPassword, studentLogin: result.registrationNumber,
+          guardianLogin: String(fields.get('guardianEmail') ?? '').trim().toLowerCase() })
+      }
       setShowForm(false); setEditing(null); setNotice(editing ? 'Cadastro atualizado.' : 'Aluno cadastrado.')
       try {
         const data = await refresh()
@@ -90,6 +114,26 @@ export function SchoolStudentManagement() {
       } catch { setError('Cadastro salvo, mas não foi possível atualizar a lista. Recarregue a página.') }
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível salvar o cadastro.')
+    } finally { setBusy(false) }
+  }
+
+  async function resetPassword(student: Student, role: 'STUDENT' | 'GUARDIAN', membershipId?: string, login?: string) {
+    if (!window.confirm('Reemitir a senha encerra as sessões desse usuário. Deseja continuar?')) return
+    const password = temporaryPassword()
+    setError(''); setNotice(''); setBusy(true); setCredentials(null)
+    try {
+      const response = await fetch(`/api/v1/school/students/${encodeURIComponent(student.id)}/temporary-password`, {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, membershipId, password }),
+      })
+      if (!response.ok) {
+        const data: unknown = await response.json()
+        throw new Error(isRecord(data) && typeof data.error === 'string' ? data.error : 'Não foi possível reemitir a senha.')
+      }
+      setCredentials(role === 'STUDENT' ? { student: password, studentLogin: student.registrationNumber }
+        : { guardian: password, guardianLogin: login })
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : 'Não foi possível reemitir a senha.')
     } finally { setBusy(false) }
   }
 
@@ -126,8 +170,17 @@ export function SchoolStudentManagement() {
     <p role="status"><strong>Ambiente de testes:</strong> use apenas dados fictícios de alunos. A exclusão definitiva ainda não está disponível.</p>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    {credentials && <div className="admin-notice" role="status">
+      <div><strong>Senhas provisórias — guarde agora</strong>
+        <p>Válidas por 48 horas. Entregue cada senha separadamente por canal seguro. Elas não serão exibidas novamente.</p>
+        {credentials.student && <p>Aluno — matrícula: {credentials.studentLogin} | Senha: <strong>{credentials.student}</strong></p>}
+        {credentials.guardian && <p>Responsável — e-mail: {credentials.guardianLogin} | Senha: <strong>{credentials.guardian}</strong></p>}
+        {!credentials.guardian && credentials.guardianLogin && <p>O responsável usa sua conta já existente.</p>}
+        <button type="button" className="admin-secondary-button" onClick={() => setCredentials(null)}>Fechar</button>
+      </div>
+    </div>}
     {loading ? <p role="status">Carregando...</p> : <>
-      <button type="button" className="admin-primary-button" onClick={() => { setEditing(null); setShowForm(!showForm); setError(''); setNotice('') }}>
+      <button type="button" className="admin-primary-button" onClick={() => { setEditing(null); setExistingGuardian(false); setShowForm(!showForm); setError(''); setNotice('') }}>
         {showForm ? 'Cancelar' : 'Cadastrar aluno'}
       </button>
       {showForm && <form onSubmit={submit} key={editing?.id ?? 'new'}>
@@ -143,6 +196,15 @@ export function SchoolStudentManagement() {
           <label>Endereço<input name="address" maxLength={500} defaultValue={editing?.address ?? ''} /></label>
           <label>Contato do responsável<input name="guardianContact" maxLength={200} defaultValue={editing?.guardianContact ?? ''} /></label>
         </div>
+        {!editing && <>
+          <h2>Responsável autorizado</h2>
+          <div className="admin-form-grid">
+            <label>Nome completo do responsável<input name="guardianName" required maxLength={200} /></label>
+            <label>E-mail do responsável<input name="guardianEmail" type="email" required maxLength={254} /></label>
+          </div>
+          <label><input type="checkbox" checked={existingGuardian} onChange={(event) => setExistingGuardian(event.target.checked)} /> Usar conta de responsável já cadastrada nesta escola</label><br />
+          <label><input type="checkbox" name="guardianValidated" required /> A escola confirmou a identidade e o vínculo deste responsável.</label>
+        </>}
         <h2>Dados escolares</h2>
         <div className="admin-form-grid">
           <label>Turma<select name="classId" defaultValue={currentClass?.id ?? ''} disabled={!!currentClass}>
@@ -167,6 +229,8 @@ export function SchoolStudentManagement() {
         <button type="button" className="admin-secondary-button" onClick={() => { setAction(null); setEditing(student); setShowForm(true); setError(''); setNotice('') }}>Editar</button>{' '}
         {!student.departureDate && <button type="button" className="admin-secondary-button" onClick={() => { setShowForm(false); setAction({ student, type: 'departure' }); setError(''); setNotice('') }}>Registrar saída</button>}{' '}
         {student.erasureRequests.length === 0 && <button type="button" className="admin-secondary-button" onClick={() => { setShowForm(false); setAction({ student, type: 'erasure' }); setError(''); setNotice('') }}>Solicitar exclusão</button>}
+        {!student.departureDate && student.membershipId && <button type="button" disabled={busy} className="admin-secondary-button" onClick={() => void resetPassword(student, 'STUDENT')}>Reemitir senha do aluno</button>}
+        {!student.departureDate && student.guardians.map((guardian) => <button key={guardian.membershipId} type="button" disabled={busy} className="admin-secondary-button" onClick={() => void resetPassword(student, 'GUARDIAN', guardian.membershipId, guardian.membership.user.email ?? '')}>Reemitir senha: {guardian.membership.user.name}</button>)}
       </li>)}</ul> : <p>Nenhum aluno cadastrado.</p>}
       {action && <form onSubmit={submitAction}>
         <h2>{action.type === 'departure' ? 'Registrar saída' : 'Solicitar exclusão'}</h2>

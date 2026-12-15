@@ -87,7 +87,7 @@ const portals: Record<Profile, PortalConfig> = {
 
 type PortalProps =
   | { profile: Profile; schoolName?: never; onLogout?: never; busy?: never; error?: never }
-  | { profile: 'admin' | 'professor'; schoolName: string; onLogout: () => void; busy: boolean; error: string }
+  | { profile: Profile; schoolName: string; onLogout: () => void; busy: boolean; error: string }
 
 type SchoolMetrics =
   | { kind: 'loading' }
