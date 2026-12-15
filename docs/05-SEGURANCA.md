@@ -439,10 +439,17 @@ Esta rotina ainda precisa ser implementada e verificada operacionalmente; uma
 cópia manual existente não equivale a backups periódicos. O limite de 30 cópias
 refere-se aos backups, não ao prazo de retenção dos cadastros escolares.
 
-Os prazos de guarda e exclusão dos cadastros e históricos escolares permanecem
-pendentes de definição com as instituições e avaliação jurídica. Até essa
-definição e a validação das demais proteções, o cadastro de alunos deve ser
-testado somente em desenvolvimento com dados fictícios.
+O prazo informado para guarda de cadastros e históricos escolares é de 10 anos
+após a saída do aluno. A emissão do histórico ou a transferência não deve apagá-lo.
+O administrador escolar será responsável pela avaliação de solicitações de
+exclusão. As cópias anteriores à exclusão permanecerão até a rotação, e as
+exclusões deverão ser reaplicadas após uma restauração.
+
+Os procedimentos de encerramento do vínculo, avaliação e execução da exclusão,
+registro das exclusões e reaplicação após restauração ainda não estão
+implementados. Até sua definição operacional e a validação das demais proteções,
+o cadastro de alunos deve ser testado somente em desenvolvimento com dados
+fictícios.
 
 12.3 Ambientes
 
